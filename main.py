@@ -1,8 +1,8 @@
 import numpy as np
 import random
-import re
+# import re
 
-from functions import date_key
+import functions
 from _adjectives import adjective
 from _adverbs import adverb
 from _articles import article
@@ -32,12 +32,33 @@ word_lists = {
 }
 
 selected_structure = random.choice(sentence_structures)
+print(selected_structure)
 
-sentence = [np.random.choice(word_lists[word_type]) for word_type in selected_structure.split("-")]
+def generate_sentence(structure, word_lists):
+    date_key_parts = functions.date_key.split()
+    first_two_letters = [part[:2] for part in date_key_parts]
+    first_three_letters = [part[:3] for part in date_key_parts]
+    last_letter = date_key_parts[-1][0]
 
-print(sentence)
+    sentence = []
+    for i, word_type in enumerate(structure.split("-")):
+        if i < 4:  # First four words
+            filtered_words = [
+                word for word in word_lists[word_type]
+                if word.startswith(first_two_letters[i % len(first_two_letters)]) and not word.startswith(first_three_letters[i % len(first_three_letters)])
+            ]
+        else:  # Last word
+            filtered_words = [
+                word for word in word_lists[word_type]
+                if word.startswith(last_letter)
+            ]
+        sentence.append(np.random.choice(filtered_words) if filtered_words else np.random.choice(word_lists[word_type]))
+    return sentence
 
+sentence = generate_sentence(selected_structure, word_lists)
 
-# print(reference_day().strftime(("%a %b %d %H:%M %p")))
+print(' '.join(sentence))
 
-print([i for i in date_key.split()])
+print(functions.get_offset_date())
+
+print(functions.date_key.split())
