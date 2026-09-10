@@ -197,7 +197,12 @@ class WordLists(unittest.TestCase):
         for name, words in self.pools.items():
             for word in words:
                 self.assertEqual(word, word.lower(), f"{name}: {word}")
-                self.assertRegex(word, r"^[a-z]+(?:[ -][a-z]+)*$", f"{name}: {word}")
+                self.assertRegex(word, r"^[a-z]+(?:-[a-z]+)*$", f"{name}: {word}")
+
+    def test_no_entry_carries_a_space(self):
+        for name, words in self.pools.items():
+            spaced = [w for w in words if " " in w]
+            self.assertEqual(spaced, [], f"{name}: {spaced}")
 
     def test_content_slots_carry_four_dice(self):
         for name in self.DICE_CLEAN:
@@ -225,6 +230,9 @@ class Conjugation(unittest.TestCase):
     def test_phrasal_verbs_conjugate_the_head(self):
         self.assertEqual(grammar.conjugate("mess up"), "messes up")
 
+    def test_no_verb_in_the_list_is_phrasal(self):
+        self.assertEqual([v for v in grammar.build_pools()["verb"] if " " in v], [])
+
     def test_every_verb_conjugates_to_a_distinct_form(self):
         pools = grammar.build_pools()
         forms = [grammar.conjugate(v) for v in pools["verb"]]
@@ -237,10 +245,8 @@ class Conjugation(unittest.TestCase):
                 continue
             form = grammar.conjugate(base)
             self.assertRegex(form, r"^[a-z]+(?: [a-z]+)*$", base)
-            head = base.split(" ")[0]
-            stem = head[:-1] if head.endswith("y") and head[-2] not in "aeiou" else head
+            stem = base[:-1] if base.endswith("y") and base[-2] not in "aeiou" else base
             self.assertTrue(form.startswith(stem), f"{base} -> {form}")
-            self.assertEqual(form.split(" ")[1:], base.split(" ")[1:], base)
 
 
 class Dice(unittest.TestCase):
