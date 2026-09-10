@@ -1,3 +1,4 @@
+import io
 import sys
 import unittest
 from collections import Counter
@@ -8,6 +9,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import derive
+import dice
 import entropy
 import functions
 import grammar
@@ -239,6 +241,82 @@ class Conjugation(unittest.TestCase):
             stem = head[:-1] if head.endswith("y") and head[-2] not in "aeiou" else head
             self.assertTrue(form.startswith(stem), f"{base} -> {form}")
             self.assertEqual(form.split(" ")[1:], base.split(" ")[1:], base)
+
+
+class Dice(unittest.TestCase):
+    def test_dice_needed_covers_each_list(self):
+        self.assertEqual(dice.dice_needed(6 ** 4), 4)
+        self.assertEqual(dice.dice_needed(60), 3)
+        self.assertEqual(dice.dice_needed(17), 2)
+
+    def test_roll_maps_to_the_ends_of_a_clean_list(self):
+        self.assertEqual(dice.roll_to_index([1, 1, 1, 1]), 0)
+        self.assertEqual(dice.roll_to_index([6, 6, 6, 6]), 6 ** 4 - 1)
+
+    def test_roll_and_index_round_trip(self):
+        for index in (0, 1, 451, 1295):
+            self.assertEqual(dice.roll_to_index(dice.index_to_roll(index, 4)), index)
+
+    def test_parse_roll_accepts_common_separators(self):
+        self.assertEqual(dice.parse_roll("3 1 4 2", 4), [3, 1, 4, 2])
+        self.assertEqual(dice.parse_roll("3-1-4-2\n", 4), [3, 1, 4, 2])
+        self.assertEqual(dice.parse_roll("3142", 4), [3, 1, 4, 2])
+
+    def test_parse_roll_rejects_bad_input(self):
+        for text, count in (("314", 4), ("31427", 4), ("3147", 4), ("31x2", 4), ("", 2)):
+            with self.assertRaises(ValueError, msg=text):
+                dice.parse_roll(text, count)
+
+    def test_every_word_is_equally_reachable(self):
+        for size in (17, 60, 6 ** 4):
+            count, span, accepted = dice.reach(size)
+            hits = Counter()
+            for outcome in range(span):
+                index = dice.word_index(dice.index_to_roll(outcome, count), size)
+                if index is not None:
+                    hits[index] += 1
+            self.assertEqual(len(hits), size)
+            self.assertEqual(len(set(hits.values())), 1, size)
+            self.assertEqual(sum(hits.values()), accepted)
+
+    def test_out_of_range_rolls_are_refused(self):
+        self.assertIsNone(dice.word_index([6, 6], 17))
+        self.assertIsNone(dice.word_index([6, 6, 6], 60))
+        self.assertIsNotNone(dice.word_index([6, 6, 6, 6], 6 ** 4))
+
+
+class DiceMode(unittest.TestCase):
+    def setUp(self):
+        self.pools = grammar.build_pools()
+        self.structure = grammar.STRUCTURES[0]
+
+    def rolls_for(self, digit):
+        lines = []
+        for slot in self.structure:
+            count = dice.dice_needed(len(self.pools[slot]))
+            lines.append(str(digit) * count)
+        return io.StringIO("\n".join(lines) + "\n")
+
+    def test_rolls_pick_the_first_word_of_each_list(self):
+        words = main.roll_phrase(self.structure, self.pools, io.StringIO(), self.rolls_for(1))
+        for slot, word in zip(self.structure, words):
+            self.assertEqual(word, self.pools[slot][0])
+
+    def test_a_short_roll_is_re_prompted(self):
+        lines = []
+        for position, slot in enumerate(self.structure):
+            count = dice.dice_needed(len(self.pools[slot]))
+            if position == 0:
+                lines.append("1")
+            lines.append("1" * count)
+        prompts = io.StringIO()
+        words = main.roll_phrase(self.structure, self.pools, prompts, io.StringIO("\n".join(lines) + "\n"))
+        self.assertEqual(len(words), len(self.structure))
+        self.assertIn("expected", prompts.getvalue())
+
+    def test_running_out_of_rolls_stops(self):
+        with self.assertRaises(SystemExit):
+            main.roll_phrase(self.structure, self.pools, io.StringIO(), io.StringIO("11\n"))
 
 
 class Entropy(unittest.TestCase):
