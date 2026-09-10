@@ -115,9 +115,25 @@ class Grammar(unittest.TestCase):
         for name, words in self.pools.items():
             self.assertEqual(len(words), len(set(words)), name)
 
-    def test_articles_are_singular(self):
-        for word in grammar.PLURAL_ONLY:
-            self.assertNotIn(word, self.pools["article"])
+    def test_determiners_carry_a_number(self):
+        for entry in self.pools["article"]:
+            word, number = entry
+            self.assertIn(number, (grammar.SINGULAR, grammar.PLURAL))
+            if word in grammar.SINGULAR_ONLY:
+                self.assertEqual(number, grammar.SINGULAR, word)
+            if word in grammar.PLURAL_ONLY:
+                self.assertEqual(number, grammar.PLURAL, word)
+
+    def test_flexible_determiners_appear_for_both_numbers(self):
+        by_word = {}
+        for word, number in self.pools["article"]:
+            by_word.setdefault(word, set()).add(number)
+        self.assertEqual(by_word["the"], {grammar.SINGULAR, grammar.PLURAL})
+        self.assertEqual(by_word["a"], {grammar.SINGULAR})
+        self.assertEqual(by_word["these"], {grammar.PLURAL})
+
+    def test_an_is_never_a_choice(self):
+        self.assertNotIn("an", [word for word, _ in self.pools["article"]])
 
     def test_structures_use_known_slots(self):
         for structure in grammar.STRUCTURES:
@@ -144,21 +160,33 @@ class Grammar(unittest.TestCase):
 
     def test_article_agreement(self):
         pair = ("article", "noun")
-        self.assertEqual(grammar.render(pair, ["a", "apple"]), "an apple")
-        self.assertEqual(grammar.render(pair, ["a", "pear"]), "a pear")
-        self.assertEqual(grammar.render(pair, ["the", "apple"]), "the apple")
+        one = grammar.SINGULAR
+        self.assertEqual(grammar.render(pair, [("a", one), "apple"]), "an apple")
+        self.assertEqual(grammar.render(pair, [("a", one), "pear"]), "a pear")
+        self.assertEqual(grammar.render(pair, [("the", one), "apple"]), "the apple")
 
     def test_verbs_agree_with_a_singular_subject(self):
         structure = ("article", "noun", "verb")
-        self.assertEqual(grammar.render(structure, ["the", "clock", "paint"]), "the clock paints")
+        words = [("the", grammar.SINGULAR), "clock", "paint"]
+        self.assertEqual(grammar.render(structure, words), "the clock paints")
+
+    def test_verbs_agree_with_a_plural_subject(self):
+        structure = ("article", "noun", "verb")
+        words = [("these", grammar.PLURAL), "clock", "paint"]
+        self.assertEqual(grammar.render(structure, words), "these clocks paint")
+
+    def test_number_follows_the_nearest_determiner(self):
+        structure = ("article", "noun", "verb", "article", "noun")
+        words = [("these", grammar.PLURAL), "clock", "paint", ("a", grammar.SINGULAR), "box"]
+        self.assertEqual(grammar.render(structure, words), "these clocks paint a box")
 
     def test_only_verb_slots_are_conjugated(self):
         structure = ("article", "noun", "verb")
-        rendered = grammar.render(structure, ["the", "watch", "watch"])
+        rendered = grammar.render(structure, [("the", grammar.SINGULAR), "watch", "watch"])
         self.assertEqual(rendered, "the watch watches")
 
     def test_a_trailing_article_does_not_overrun(self):
-        self.assertEqual(grammar.render(("article",), ["a"]), "a")
+        self.assertEqual(grammar.render(("article",), [("a", grammar.SINGULAR)]), "a")
 
     def test_composed_words_come_from_their_slots(self):
         structure = grammar.STRUCTURES[0]
@@ -195,7 +223,7 @@ class WordLists(unittest.TestCase):
 
     def test_words_are_lowercase(self):
         for name, words in self.pools.items():
-            for word in words:
+            for word in (w[0] if isinstance(w, tuple) else w for w in words):
                 self.assertEqual(word, word.lower(), f"{name}: {word}")
                 self.assertRegex(word, r"^[a-z]+(?:-[a-z]+)*$", f"{name}: {word}")
 
@@ -336,6 +364,54 @@ class DiceMode(unittest.TestCase):
     def test_running_out_of_rolls_stops(self):
         with self.assertRaises(SystemExit):
             main.roll_phrase(self.structure, self.pools, io.StringIO(), io.StringIO("11\n"))
+
+
+class Pluralization(unittest.TestCase):
+    def test_sibilant_endings_take_es(self):
+        for base, expected in (("bus", "buses"), ("fox", "foxes"), ("watch", "watches"),
+                               ("radish", "radishes"), ("index", "indexes")):
+            self.assertEqual(grammar.pluralize(base), expected)
+
+    def test_consonant_y_becomes_ies(self):
+        for base, expected in (("city", "cities"), ("battery", "batteries"), ("daisy", "daisies")):
+            self.assertEqual(grammar.pluralize(base), expected)
+
+    def test_vowel_y_takes_s(self):
+        for base, expected in (("key", "keys"), ("abbey", "abbeys"), ("journey", "journeys")):
+            self.assertEqual(grammar.pluralize(base), expected)
+
+    def test_irregulars(self):
+        for base, expected in (("child", "children"), ("goose", "geese"), ("mouse", "mice"),
+                               ("half", "halves"), ("wolf", "wolves"), ("cactus", "cacti"),
+                               ("thesis", "theses"), ("vertex", "vertices"), ("potato", "potatoes"),
+                               ("hero", "heroes")):
+            self.assertEqual(grammar.pluralize(base), expected)
+
+    def test_unchanging_plurals(self):
+        for base in ("sheep", "fish", "moose", "reindeer", "species", "series", "trout", "quail"):
+            self.assertEqual(grammar.pluralize(base), base)
+
+    def test_o_endings_that_take_a_plain_s(self):
+        for base, expected in (("photo", "photos"), ("piano", "pianos"), ("silo", "silos"),
+                               ("gazebo", "gazebos"), ("studio", "studios")):
+            self.assertEqual(grammar.pluralize(base), expected)
+
+    def test_every_noun_pluralizes_to_a_word(self):
+        for base in grammar.build_pools()["noun"]:
+            plural = grammar.pluralize(base)
+            self.assertRegex(plural, r"^[a-z]+(?:-[a-z]+)*$", base)
+
+    def test_regular_nouns_keep_their_stem(self):
+        for base in grammar.build_pools()["noun"]:
+            if base in grammar.IRREGULAR_PLURALS:
+                continue
+            stem = base[:-1] if base.endswith("y") and base[-2] not in "aeiou" else base
+            self.assertTrue(grammar.pluralize(base).startswith(stem), base)
+
+    def test_every_irregular_is_a_noun_in_the_list(self):
+        nouns = set(grammar.build_pools()["noun"])
+        stray = sorted(w for w in grammar.IRREGULAR_PLURALS if w not in nouns)
+        self.assertEqual(stray, [], f"irregulars with no noun: {stray}")
 
 
 class Entropy(unittest.TestCase):
