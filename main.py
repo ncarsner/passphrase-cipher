@@ -1,64 +1,87 @@
-import numpy as np
-import random
-# import re
+import argparse
+import os
+import sys
+from datetime import datetime
+from getpass import getpass
 
+import derive
+import entropy
 import functions
-from _adjectives import adjective
-from _adverbs import adverb
-from _articles import article
-from _nouns import noun
-from _prepositions import preposition
-from _verbs import verb
+import grammar
+
+SECRET_ENV = "PASSPHRASE_SECRET"
+DEFAULT_TARGET_BITS = 77.5
+GUESS_RATE = 1e12
 
 
-sentence_structures = [
-    'article-noun-verb-preposition-noun',
-    'noun-verb-preposition-article-noun',
-    'article-noun-verb-article-noun',
-    'article-noun-verb-adjective-noun',
-    'noun-verb-preposition-article-noun',
-    'noun-verb-noun-preposition-noun',
-    'noun-verb-article-adjective-noun',
-    'noun-verb-adverb-preposition-noun',
-]
+def parse_args(argv=None):
+    parser = argparse.ArgumentParser(
+        description="Generate a date-rooted passphrase by diceware-style sampling."
+    )
+    parser.add_argument(
+        "--mode",
+        choices=("random", "derived"),
+        default="random",
+        help="random draws fresh entropy; derived reproduces a phrase from a secret and the date",
+    )
+    parser.add_argument("--label", default="", help="context for derived mode, such as a site name")
+    parser.add_argument(
+        "--rotate",
+        choices=functions.GRANULARITIES,
+        default="day",
+        help="how often the date key advances",
+    )
+    parser.add_argument("--bits", type=float, default=DEFAULT_TARGET_BITS, help="minimum entropy target")
+    parser.add_argument("--count", type=int, default=1, help="number of phrases (random mode only)")
+    parser.add_argument("--at", help="ISO timestamp to generate for, instead of now")
+    parser.add_argument("--quiet", action="store_true", help="print the phrase only")
+    return parser.parse_args(argv)
 
-word_lists = {
-    "adjective": np.array(adjective),
-    "adverb": np.array(adverb),
-    "article": np.array(article),
-    "noun": np.array(noun),
-    "preposition": np.array(preposition),
-    "verb": np.array(verb),
-}
 
-selected_structure = random.choice(sentence_structures)
-print(selected_structure)
+def read_secret():
+    secret = os.environ.get(SECRET_ENV)
+    if secret:
+        return secret
+    if not sys.stdin.isatty():
+        raise SystemExit(f"derived mode needs a secret in ${SECRET_ENV} or an interactive prompt")
+    return getpass("master secret: ")
 
-def generate_sentence(structure, word_lists):
-    date_key_parts = functions.date_key.split()
-    first_two_letters = [part[:2] for part in date_key_parts]
-    first_three_letters = [part[:3] for part in date_key_parts]
-    last_letter = date_key_parts[-1][0]
 
-    sentence = []
-    for i, word_type in enumerate(structure.split("-")):
-        if i < 4:  # First four words
-            filtered_words = [
-                word for word in word_lists[word_type]
-                if word.startswith(first_two_letters[i % len(first_two_letters)]) and not word.startswith(first_three_letters[i % len(first_three_letters)])
-            ]
-        else:  # Last word
-            filtered_words = [
-                word for word in word_lists[word_type]
-                if word.startswith(last_letter)
-            ]
-        sentence.append(np.random.choice(filtered_words) if filtered_words else np.random.choice(word_lists[word_type]))
-    return sentence
+def generate(structure, pools, stream):
+    words = grammar.compose(structure, pools, stream)
+    return grammar.render(words)
 
-sentence = generate_sentence(selected_structure, word_lists)
 
-print(' '.join(sentence))
+def main(argv=None):
+    args = parse_args(argv)
+    when = datetime.fromisoformat(args.at) if args.at else datetime.now()
 
-print(functions.get_offset_date())
+    pools = grammar.build_pools()
+    key = functions.date_key(when, args.rotate)
+    structure = grammar.structure_for(key, pools, args.bits)
+    bits = grammar.structure_bits(structure, pools)
 
-print(functions.date_key.split())
+    if args.mode == "derived":
+        secret = read_secret()
+        context = derive.context_string(key, args.label)
+        phrases = [generate(structure, pools, derive.KeyStream(secret, context))]
+    else:
+        stream = derive.RandomStream()
+        phrases = [generate(structure, pools, stream) for _ in range(max(1, args.count))]
+
+    for phrase in phrases:
+        print(phrase)
+
+    if not args.quiet:
+        years = entropy.guesses_at(bits, GUESS_RATE) / (60 * 60 * 24 * 365.25)
+        print(f"\ndate key   {key}", file=sys.stderr)
+        print(f"structure  {'-'.join(structure)}", file=sys.stderr)
+        print(
+            f"entropy    {bits:.1f} bits ({entropy.strength(bits)}); "
+            f"{years:,.0f} years at 1e12 guesses/sec",
+            file=sys.stderr,
+        )
+
+
+if __name__ == "__main__":
+    main()

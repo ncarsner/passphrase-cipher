@@ -1,47 +1,5 @@
 from datetime import datetime, timedelta
 
-today = datetime.now()
-
-
-def get_hour(hour=datetime.now().hour):
-    if hour == 0:
-        return 12
-    elif hour > 12:
-        return hour % 12
-    else:
-        return hour
-
-
-def get_offset(hour=get_hour()):
-    hour = datetime.now().hour
-    if hour % 3 == 0:
-        return 0
-    elif hour % 3 == 1:
-        return 1
-    else:
-        return -1
-
-
-def get_offset_date():
-    offset = get_offset()
-    return datetime.now() + timedelta(days=offset)
-
-
-def spelled_out_value(value):
-    if value in value_map:
-        return value_map[value]
-    elif 20 < value < 30:
-        return f"twenty {value_map[value - 20]}"
-    elif 30 < value < 40:
-        return f"thirty {value_map[value - 30]}"
-    elif 40 < value < 50:
-        return f"forty {value_map[value - 40]}"
-    elif 50 < value < 60:
-        return f"fifty {value_map[value - 50]}"
-    else:
-        return "Invalid value"
-
-
 value_map = {
     0: "zero",
     1: "one",
@@ -68,22 +26,62 @@ value_map = {
     40: "forty",
     50: "fifty",
     60: "sixty",
+    70: "seventy",
+    80: "eighty",
+    90: "ninety",
 }
 
-weekday = get_offset_date().strftime("%A").lower()
-month = get_offset_date().strftime("%B").lower()
-day = spelled_out_value(int(get_offset_date().strftime("%d")))
-hour = spelled_out_value(int(get_offset_date().strftime("%H")))
-minute = spelled_out_value(int(get_offset_date().strftime("%M")))
-year = spelled_out_value(int(get_offset_date().strftime("%y")[-1]))
-am_pm = get_offset_date().strftime("%p").lower()
+GRANULARITIES = ("day", "hour")
+
+
+def spelled_out_value(value):
+    if value in value_map:
+        return value_map[value]
+    if 20 < value < 100:
+        tens, ones = divmod(value, 10)
+        return f"{value_map[tens * 10]} {value_map[ones]}"
+    raise ValueError(f"value out of range: {value}")
+
+
+def get_hour(when=None):
+    hour = (when or datetime.now()).hour
+    if hour == 0:
+        return 12
+    if hour > 12:
+        return hour % 12
+    return hour
+
+
+def get_offset(when=None):
+    hour = (when or datetime.now()).hour
+    remainder = hour % 3
+    if remainder == 0:
+        return 0
+    if remainder == 1:
+        return 1
+    return -1
+
+
+def get_offset_date(when=None):
+    when = when or datetime.now()
+    return when + timedelta(days=get_offset(when))
 
 
 def join_date_parts(*args):
     return " ".join(map(str, args))
 
 
-date_key = join_date_parts(weekday, month, day, year, am_pm)
-
-# print(date_key)
-# print(get_offset_date())
+def date_key(when=None, granularity="day"):
+    if granularity not in GRANULARITIES:
+        raise ValueError(f"unknown granularity: {granularity}")
+    moment = get_offset_date(when)
+    parts = [
+        moment.strftime("%A").lower(),
+        moment.strftime("%B").lower(),
+        spelled_out_value(moment.day),
+        spelled_out_value(int(moment.strftime("%y"))),
+    ]
+    if granularity == "hour":
+        parts.append(spelled_out_value(get_hour(moment)))
+        parts.append(moment.strftime("%p").lower())
+    return join_date_parts(*parts)
