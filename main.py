@@ -49,7 +49,7 @@ def read_secret():
 
 def generate(structure, pools, stream):
     words = grammar.compose(structure, pools, stream)
-    return grammar.render(words)
+    return grammar.render(structure, words)
 
 
 def main(argv=None):
