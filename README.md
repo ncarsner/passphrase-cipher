@@ -60,3 +60,6 @@ multiword entries, and how far it sits from the next dice-clean size.
 ```
 python -m unittest discover -s tests
 ```
+
+The suite runs on push and on every pull request against Python 3.9, 3.11 and
+3.13. There is nothing to install.
