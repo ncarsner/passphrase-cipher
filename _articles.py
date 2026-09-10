@@ -1,4 +1,4 @@
 article = [
-     "a", "an", "another", "any", "each", "every", "her", "his", "its", "more", "my", "no", "our", "some", "that", "the", "their", "these",
-     "this", "those", "your"
-     ]
+    "a", "all", "an", "another", "any", "both", "each", "every", "few", "her", "his", "its", "many", "more", "my",
+    "no", "our", "several", "some", "that", "the", "their", "these", "this", "those", "your"
+]

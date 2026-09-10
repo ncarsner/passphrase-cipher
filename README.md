@@ -45,12 +45,17 @@ no entropy and is not counted: it selects which sentence structure is used, noth
 more. Every word is then drawn uniformly from its list by rejection sampling over
 `secrets` (random mode) or an HMAC-SHA256 stream keyed by the secret (derived mode).
 Entropy is the sum of `log2(list size)` across the slots, and the structures shipped
-here run from 66 to 96 bits.
+here run from 68 to 100 bits.
 
-Determiners that only agree with plural nouns are dropped from the article pool, `a`
-is rendered as `an` where it precedes a vowel, and verbs are stored in the base form
-and agree with their singular subject when rendered. These are spelling rules applied
-to a word already chosen, not choices of their own, so they cost nothing.
+Nouns and verbs are stored in one form and inflected when rendered: `a` becomes `an`
+before a vowel, a noun takes its plural when its determiner is plural, and a verb
+agrees with the number of its subject. These are spelling rules applied to a word
+already chosen, not choices of their own, so they cost nothing.
+
+Number comes from the determiner. Each of the 26 determiners is tagged with the
+number it forces — `a` and `every` are singular, `these` and `many` are plural, and
+the eleven that work either way appear once for each. That makes 36 entries in the
+article slot: two dice, no rerolls, 5.17 bits.
 
 ## Rolling by hand
 
@@ -71,9 +76,11 @@ python tools/dice_table.py noun --columns 6 > nouns.txt
 
 The four content lists — adjective, adverb, noun, verb — hold 1296 words each, so a
 slot is four dice and 10.34 bits, and a phrase can be rolled by hand as readily as
-generated. Articles (17 after plural-only determiners are dropped) and prepositions
-(60) are not dice-clean; English does not supply enough of either, and the generator
-samples any list size correctly.
+generated. The article slot holds 36 tagged determiners, also dice-clean. Only
+prepositions (60) are not: English does not supply 216 worth using, and the sampler
+handles any list size correctly.
+
+Nouns are countable singulars, so every one of them can take a plural.
 
 `tools/audit_wordlists.py` reports each list's size, its entropy, duplicates and
 multiword entries, and how far it sits from the next dice-clean size.

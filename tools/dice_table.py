@@ -17,11 +17,17 @@ def parse_args(argv=None):
     return parser.parse_args(argv)
 
 
+def label(word):
+    if isinstance(word, tuple):
+        return f"{word[0]} ({word[1][:2]})"
+    return word
+
+
 def rows(name, words):
     count = dice.dice_needed(len(words))
     for index, word in enumerate(words):
         roll = "".join(str(d) for d in dice.index_to_roll(index, count))
-        yield f"{roll} {word}"
+        yield f"{roll} {label(word)}"
 
 
 def main(argv=None):
