@@ -199,6 +199,19 @@ class WordLists(unittest.TestCase):
                 self.assertEqual(word, word.lower(), f"{name}: {word}")
                 self.assertRegex(word, r"^[a-z]+(?:-[a-z]+)*$", f"{name}: {word}")
 
+    def test_nouns_are_not_pronouns_or_determiners(self):
+        intruders = {"he", "her", "hers", "him", "his", "it", "its", "me", "my", "our", "ours", "she",
+                     "that", "their", "theirs", "them", "they", "us", "we", "which", "who", "whom",
+                     "whose", "you", "your", "yours"}
+        found = sorted(intruders & set(self.pools["noun"]))
+        self.assertEqual(found, [], f"pronouns in the noun list: {found}")
+
+    def test_no_noun_is_already_plural(self):
+        known_plurals = {"fries", "nachos", "pliers", "scissors", "tweezers", "news", "physics",
+                         "politics", "debris", "people", "algae"}
+        found = sorted(known_plurals & set(self.pools["noun"]))
+        self.assertEqual(found, [], f"plural-only nouns: {found}")
+
     def test_no_entry_carries_a_space(self):
         for name, words in self.pools.items():
             spaced = [w for w in words if " " in w]
