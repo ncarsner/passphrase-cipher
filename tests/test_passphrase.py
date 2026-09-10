@@ -163,6 +163,21 @@ class WordLists(unittest.TestCase):
         for name in self.DICE_CLEAN:
             self.assertEqual(len(self.pools[name]), 6 ** 4, name)
 
+    def test_source_lists_have_no_duplicates(self):
+        import _adjectives, _adverbs, _articles, _nouns, _prepositions, _verbs
+
+        sources = {
+            "adjective": _adjectives.adjective,
+            "adverb": _adverbs.adverb,
+            "article": _articles.article,
+            "noun": _nouns.noun,
+            "preposition": _prepositions.preposition,
+            "verb": _verbs.verb,
+        }
+        for name, words in sources.items():
+            repeats = sorted({w for w in words if words.count(w) > 1})
+            self.assertEqual(repeats, [], f"{name}: {repeats}")
+
     def test_words_are_lowercase(self):
         for name, words in self.pools.items():
             for word in words:
