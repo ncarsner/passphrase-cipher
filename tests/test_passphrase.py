@@ -141,9 +141,22 @@ class Grammar(unittest.TestCase):
         )
 
     def test_article_agreement(self):
-        self.assertEqual(grammar.render(["a", "apple"]), "an apple")
-        self.assertEqual(grammar.render(["a", "pear"]), "a pear")
-        self.assertEqual(grammar.render(["the", "apple"]), "the apple")
+        pair = ("article", "noun")
+        self.assertEqual(grammar.render(pair, ["a", "apple"]), "an apple")
+        self.assertEqual(grammar.render(pair, ["a", "pear"]), "a pear")
+        self.assertEqual(grammar.render(pair, ["the", "apple"]), "the apple")
+
+    def test_verbs_agree_with_a_singular_subject(self):
+        structure = ("article", "noun", "verb")
+        self.assertEqual(grammar.render(structure, ["the", "clock", "paint"]), "the clock paints")
+
+    def test_only_verb_slots_are_conjugated(self):
+        structure = ("article", "noun", "verb")
+        rendered = grammar.render(structure, ["the", "watch", "watch"])
+        self.assertEqual(rendered, "the watch watches")
+
+    def test_a_trailing_article_does_not_overrun(self):
+        self.assertEqual(grammar.render(("article",), ["a"]), "a")
 
     def test_composed_words_come_from_their_slots(self):
         structure = grammar.STRUCTURES[0]
@@ -187,6 +200,45 @@ class WordLists(unittest.TestCase):
     def test_content_slots_carry_four_dice(self):
         for name in self.DICE_CLEAN:
             self.assertAlmostEqual(entropy.bits_for([len(self.pools[name])]), log2(6 ** 4))
+
+
+class Conjugation(unittest.TestCase):
+    def test_sibilant_endings_take_es(self):
+        for base, expected in (("pass", "passes"), ("box", "boxes"), ("buzz", "buzzes"),
+                               ("watch", "watches"), ("brandish", "brandishes"),
+                               ("do", "does"), ("go", "goes")):
+            self.assertEqual(grammar.conjugate(base), expected)
+
+    def test_consonant_y_becomes_ies(self):
+        for base, expected in (("carry", "carries"), ("fly", "flies"), ("ply", "plies")):
+            self.assertEqual(grammar.conjugate(base), expected)
+
+    def test_vowel_y_takes_s(self):
+        for base, expected in (("play", "plays"), ("obey", "obeys"), ("journey", "journeys")):
+            self.assertEqual(grammar.conjugate(base), expected)
+
+    def test_irregulars(self):
+        self.assertEqual(grammar.conjugate("have"), "has")
+
+    def test_phrasal_verbs_conjugate_the_head(self):
+        self.assertEqual(grammar.conjugate("mess up"), "messes up")
+
+    def test_every_verb_conjugates_to_a_distinct_form(self):
+        pools = grammar.build_pools()
+        forms = [grammar.conjugate(v) for v in pools["verb"]]
+        self.assertEqual(len(set(forms)), len(forms))
+
+    def test_regular_verbs_keep_their_stem(self):
+        pools = grammar.build_pools()
+        for base in pools["verb"]:
+            if base in grammar.IRREGULAR_VERBS:
+                continue
+            form = grammar.conjugate(base)
+            self.assertRegex(form, r"^[a-z]+(?: [a-z]+)*$", base)
+            head = base.split(" ")[0]
+            stem = head[:-1] if head.endswith("y") and head[-2] not in "aeiou" else head
+            self.assertTrue(form.startswith(stem), f"{base} -> {form}")
+            self.assertEqual(form.split(" ")[1:], base.split(" ")[1:], base)
 
 
 class Entropy(unittest.TestCase):

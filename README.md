@@ -40,9 +40,10 @@ more. Every word is then drawn uniformly from its list by rejection sampling ove
 Entropy is the sum of `log2(list size)` across the slots, and the structures shipped
 here run from 66 to 96 bits.
 
-Determiners that only agree with plural nouns are dropped from the article pool, and
-`a` is rendered as `an` where it precedes a vowel — a spelling rule, not a choice, so
-it costs nothing.
+Determiners that only agree with plural nouns are dropped from the article pool, `a`
+is rendered as `an` where it precedes a vowel, and verbs are stored in the base form
+and agree with their singular subject when rendered. These are spelling rules applied
+to a word already chosen, not choices of their own, so they cost nothing.
 
 ## Word lists
 
