@@ -23,6 +23,13 @@ Derived mode reproduces the same phrase for the same secret, label and date, so 
 phrase can be regenerated instead of stored. Without the environment variable the
 secret is prompted for.
 
+```
+python main.py --mode dice
+```
+
+Dice mode reads physical rolls from stdin, prompting for each slot. Nothing is
+generated: the words come from the dice on the table.
+
 Options:
 
 - `--rotate day|hour` — how often the date key advances, and with it the phrase
@@ -44,6 +51,21 @@ Determiners that only agree with plural nouns are dropped from the article pool,
 is rendered as `an` where it precedes a vowel, and verbs are stored in the base form
 and agree with their singular subject when rendered. These are spelling rules applied
 to a word already chosen, not choices of their own, so they cost nothing.
+
+## Rolling by hand
+
+Each slot names how many dice to roll. Four dice cover a content list exactly.
+Articles and prepositions are shorter than a power of six, so their rolls fold onto
+the list and the tail is rerolled — 2 outcomes in 36 for articles, 36 in 216 for
+prepositions. Every word stays equally likely.
+
+`tools/dice_table.py` prints the roll-to-word table for a list, or for all of them,
+in columns meant for paper:
+
+```
+python tools/dice_table.py article
+python tools/dice_table.py noun --columns 6 > nouns.txt
+```
 
 ## Word lists
 

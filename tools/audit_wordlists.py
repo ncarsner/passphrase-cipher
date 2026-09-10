@@ -59,4 +59,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except BrokenPipeError:  # a pager or head closed the stream
+        sys.stderr.close()

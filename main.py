@@ -5,6 +5,7 @@ from datetime import datetime
 from getpass import getpass
 
 import derive
+import dice
 import entropy
 import functions
 import grammar
@@ -20,9 +21,10 @@ def parse_args(argv=None):
     )
     parser.add_argument(
         "--mode",
-        choices=("random", "derived"),
+        choices=("random", "derived", "dice"),
         default="random",
-        help="random draws fresh entropy; derived reproduces a phrase from a secret and the date",
+        help="random draws fresh entropy; derived reproduces a phrase from a secret and the date; "
+        "dice reads physical rolls from stdin",
     )
     parser.add_argument("--label", default="", help="context for derived mode, such as a site name")
     parser.add_argument(
@@ -47,6 +49,32 @@ def read_secret():
     return getpass("master secret: ")
 
 
+def roll_phrase(structure, pools, prompts=None, source=None):
+    prompts = prompts or sys.stderr
+    source = source or sys.stdin
+    words = []
+    for slot in structure:
+        pool = pools[slot]
+        count, span, accepted = dice.reach(len(pool))
+        while True:
+            print(f"{slot}: roll {count} dice > ", end="", file=prompts, flush=True)
+            line = source.readline()
+            if not line:
+                raise SystemExit("\nno more rolls on stdin")
+            try:
+                roll = dice.parse_roll(line, count)
+            except ValueError as complaint:
+                print(f"  {complaint}", file=prompts)
+                continue
+            index = dice.word_index(roll, len(pool))
+            if index is None:
+                print(f"  outside the first {accepted} of {span} outcomes, roll again", file=prompts)
+                continue
+            words.append(pool[index])
+            break
+    return words
+
+
 def generate(structure, pools, stream):
     words = grammar.compose(structure, pools, stream)
     return grammar.render(structure, words)
@@ -65,6 +93,8 @@ def main(argv=None):
         secret = read_secret()
         context = derive.context_string(key, args.label)
         phrases = [generate(structure, pools, derive.KeyStream(secret, context))]
+    elif args.mode == "dice":
+        phrases = [grammar.render(structure, roll_phrase(structure, pools))]
     else:
         stream = derive.RandomStream()
         phrases = [generate(structure, pools, stream) for _ in range(max(1, args.count))]
