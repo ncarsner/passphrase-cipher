@@ -38,7 +38,7 @@ no entropy and is not counted: it selects which sentence structure is used, noth
 more. Every word is then drawn uniformly from its list by rejection sampling over
 `secrets` (random mode) or an HMAC-SHA256 stream keyed by the secret (derived mode).
 Entropy is the sum of `log2(list size)` across the slots, and the structures shipped
-here run from 63 to 93 bits.
+here run from 66 to 96 bits.
 
 Determiners that only agree with plural nouns are dropped from the article pool, and
 `a` is rendered as `an` where it precedes a vowel — a spelling rule, not a choice, so
@@ -46,10 +46,14 @@ it costs nothing.
 
 ## Word lists
 
+The four content lists — adjective, adverb, noun, verb — hold 1296 words each, so a
+slot is four dice and 10.34 bits, and a phrase can be rolled by hand as readily as
+generated. Articles (17 after plural-only determiners are dropped) and prepositions
+(60) are not dice-clean; English does not supply enough of either, and the generator
+samples any list size correctly.
+
 `tools/audit_wordlists.py` reports each list's size, its entropy, duplicates and
-multiword entries, and how many words it is short of the next dice-clean size
-(36, 216, 1296, 7776). Padding the lists raises the per-slot yield; the generator
-works at any size.
+multiword entries, and how far it sits from the next dice-clean size.
 
 ## Tests
 

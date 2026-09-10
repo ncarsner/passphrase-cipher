@@ -2,6 +2,7 @@ import sys
 import unittest
 from collections import Counter
 from datetime import datetime
+from math import log2
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -150,6 +151,27 @@ class Grammar(unittest.TestCase):
         self.assertEqual(len(words), len(structure))
         for slot, word in zip(structure, words):
             self.assertIn(word, self.pools[slot])
+
+
+class WordLists(unittest.TestCase):
+    DICE_CLEAN = ("adjective", "adverb", "noun", "verb")
+
+    def setUp(self):
+        self.pools = grammar.build_pools()
+
+    def test_content_lists_are_dice_clean(self):
+        for name in self.DICE_CLEAN:
+            self.assertEqual(len(self.pools[name]), 6 ** 4, name)
+
+    def test_words_are_lowercase(self):
+        for name, words in self.pools.items():
+            for word in words:
+                self.assertEqual(word, word.lower(), f"{name}: {word}")
+                self.assertRegex(word, r"^[a-z]+(?:[ -][a-z]+)*$", f"{name}: {word}")
+
+    def test_content_slots_carry_four_dice(self):
+        for name in self.DICE_CLEAN:
+            self.assertAlmostEqual(entropy.bits_for([len(self.pools[name])]), log2(6 ** 4))
 
 
 class Entropy(unittest.TestCase):
