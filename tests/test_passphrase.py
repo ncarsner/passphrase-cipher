@@ -148,6 +148,29 @@ class Grammar(unittest.TestCase):
                 grammar.structure_bits(structure, self.pools), main.DEFAULT_TARGET_BITS
             )
 
+    def test_any_length_builds_a_sentence(self):
+        for length in range(grammar.MINIMUM, 25):
+            structure = grammar.structure_of_length(length)
+            self.assertEqual(len(structure), length)
+            for slot in structure:
+                self.assertIn(slot, self.pools)
+
+    def test_every_built_structure_has_a_subject_before_its_verb(self):
+        for length in range(grammar.MINIMUM, 25):
+            structure = grammar.structure_of_length(length)
+            self.assertIn("verb", structure)
+            self.assertLess(structure.index("noun"), structure.index("verb"))
+
+    def test_built_structures_keep_full_pools(self):
+        for length in (8, 12, 20):
+            structure = grammar.structure_of_length(length)
+            free = sum(entropy.bits_for([len(self.pools[s])]) for s in structure)
+            self.assertAlmostEqual(grammar.structure_bits(structure, self.pools), free)
+
+    def test_too_short_is_refused(self):
+        with self.assertRaises(ValueError):
+            grammar.structure_of_length(grammar.MINIMUM - 1)
+
     def test_impossible_target_falls_back(self):
         self.assertEqual(grammar.eligible_structures(self.pools, 500), grammar.STRUCTURES)
 
@@ -239,6 +262,11 @@ class WordLists(unittest.TestCase):
                          "politics", "debris", "people", "algae"}
         found = sorted(known_plurals & set(self.pools["noun"]))
         self.assertEqual(found, [], f"plural-only nouns: {found}")
+
+    def test_no_adjective_is_adverb_only(self):
+        # best, early, fast and the like are both; -ingly is never an adjective.
+        strays = sorted(w for w in self.pools["adjective"] if w.endswith("ingly"))
+        self.assertEqual(strays, [], f"adverbs in the adjective list: {strays}")
 
     def test_no_entry_carries_a_space(self):
         for name, words in self.pools.items():
@@ -421,13 +449,43 @@ class Entropy(unittest.TestCase):
     def test_bits_add_up(self):
         self.assertAlmostEqual(entropy.bits_for([1024, 1024]), 20)
 
+    def test_describe_picks_a_unit(self):
+        self.assertIn("seconds", entropy.describe(3))
+        self.assertIn("minutes", entropy.describe(600))
+        self.assertIn("years", entropy.describe(60 * 60 * 24 * 800))
+        self.assertEqual(entropy.describe(0.2), "under a second")
+
     def test_bands(self):
         self.assertEqual(entropy.strength(0), "trivial")
         self.assertEqual(entropy.strength(78), "strong")
         self.assertEqual(entropy.strength(200), "excessive")
 
 
+class OffsetDay(unittest.TestCase):
+    def test_the_hour_picks_the_day(self):
+        for hour, shift in ((0, 0), (1, 1), (2, -1), (3, 0), (14, -1), (23, -1)):
+            when = datetime(2026, 9, 10, hour, 30)
+            self.assertEqual(functions.get_offset(when), shift, hour)
+            self.assertEqual(functions.get_offset_date(when).day, 10 + shift, hour)
+
+    def test_the_key_follows_the_offset_day(self):
+        same = functions.date_key(datetime(2026, 9, 10, 0, 30))
+        ahead = functions.date_key(datetime(2026, 9, 10, 1, 30))
+        behind = functions.date_key(datetime(2026, 9, 10, 2, 30))
+        self.assertEqual(len({same, ahead, behind}), 3)
+
+
 class Cli(unittest.TestCase):
+    def test_words_flag_sets_the_length(self):
+        import io
+        from contextlib import redirect_stdout
+
+        for length in (6, 9, 14):
+            buffer = io.StringIO()
+            with redirect_stdout(buffer):
+                main.main(["--words", str(length), "--quiet", "--at", "2026-09-10T14:30"])
+            self.assertEqual(len(buffer.getvalue().split()), length)
+
     def test_derived_mode_repeats(self):
         argv = ["--mode", "derived", "--label", "mail", "--at", "2026-09-10T14:30", "--quiet"]
         import io

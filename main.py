@@ -35,6 +35,9 @@ def parse_args(argv=None):
     )
     parser.add_argument("--bits", type=float, default=DEFAULT_TARGET_BITS, help="minimum entropy target")
     parser.add_argument("--count", type=int, default=1, help="number of phrases (random mode only)")
+    parser.add_argument("--words", type=int,
+                        help="build a phrase of exactly this many words, instead of letting the "
+                        "date pick a shape that meets --bits")
     parser.add_argument("--at", help="ISO timestamp to generate for, instead of now")
     parser.add_argument("--quiet", action="store_true", help="print the phrase only")
     return parser.parse_args(argv)
@@ -86,7 +89,10 @@ def main(argv=None):
 
     pools = grammar.build_pools()
     key = functions.date_key(when, args.rotate)
-    structure = grammar.structure_for(key, pools, args.bits)
+    if args.words:
+        structure = grammar.structure_of_length(args.words)
+    else:
+        structure = grammar.structure_for(key, pools, args.bits)
     bits = grammar.structure_bits(structure, pools)
 
     if args.mode == "derived":
@@ -103,12 +109,14 @@ def main(argv=None):
         print(phrase)
 
     if not args.quiet:
-        years = entropy.guesses_at(bits, GUESS_RATE) / (60 * 60 * 24 * 365.25)
+        span = entropy.describe(entropy.guesses_at(bits, GUESS_RATE))
         print(f"\ndate key   {key}", file=sys.stderr)
+        print(f"offset     {functions.get_offset(when):+d} days, from hour "
+              f"{when.hour} mod 3", file=sys.stderr)
         print(f"structure  {'-'.join(structure)}", file=sys.stderr)
         print(
             f"entropy    {bits:.1f} bits ({entropy.strength(bits)}); "
-            f"{years:,.0f} years at 1e12 guesses/sec",
+            f"{span} at 1e12 guesses/sec",
             file=sys.stderr,
         )
 

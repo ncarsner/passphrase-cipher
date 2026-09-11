@@ -56,6 +56,56 @@ STRUCTURES = (
 )
 
 
+SUBJECT = ("article", "adjective", "noun")
+CORE = SUBJECT + ("verb",)
+OBJECT_SHORT = ("article", "noun")
+OBJECT_LONG = ("article", "adjective", "noun")
+PHRASE_SHORT = ("preposition", "article", "noun")
+PHRASE_LONG = ("preposition", "article", "adjective", "noun")
+SHORTEST = {2: ("noun", "verb"), 3: ("article", "noun", "verb")}
+MINIMUM = min(SHORTEST)
+
+
+def _tail_plan(remaining):
+    for adverb in (0, 1):
+        for obj in (0, len(OBJECT_LONG), len(OBJECT_SHORT)):
+            left = remaining - adverb - obj
+            if left < 0 or left in (1, 2):
+                continue
+            phrases = []
+            while left >= len(PHRASE_LONG) + len(PHRASE_SHORT) - 1:
+                phrases.append(PHRASE_LONG)
+                left -= len(PHRASE_LONG)
+            if left in (len(PHRASE_SHORT), len(PHRASE_LONG)):
+                phrases.append(PHRASE_SHORT if left == len(PHRASE_SHORT) else PHRASE_LONG)
+                left = 0
+            if left:
+                continue
+            return adverb, obj, phrases
+    return None
+
+
+def structure_of_length(length):
+    if length < MINIMUM:
+        raise ValueError(f"a phrase needs at least {MINIMUM} words")
+    if length in SHORTEST:
+        return SHORTEST[length]
+    plan = _tail_plan(length - len(CORE))
+    if plan is None:
+        raise ValueError(f"no sensible sentence of {length} words")
+    adverb, obj, phrases = plan
+    slots = list(CORE)
+    if adverb:
+        slots.append("adverb")
+    if obj == len(OBJECT_LONG):
+        slots.extend(OBJECT_LONG)
+    elif obj == len(OBJECT_SHORT):
+        slots.extend(OBJECT_SHORT)
+    for phrase in phrases:
+        slots.extend(phrase)
+    return tuple(slots)
+
+
 def determiners():
     entries = []
     for word in sorted(set(article) - set(SPELLING_ONLY)):
