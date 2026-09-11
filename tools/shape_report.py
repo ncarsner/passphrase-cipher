@@ -14,6 +14,8 @@ BASELINES = {
     "fiscal": "fiscal responsibility begins at youth and fades in college and returns in adulthood",
     "petty": "petty still is the watchful eye of mother",
     "camels": "crafty quiet camels kick carbon quickly",
+    "answer": "the answer key is the answer is the key",
+    "hope": "is a lost hope ever a lost hope if you never lost hope",
 }
 
 

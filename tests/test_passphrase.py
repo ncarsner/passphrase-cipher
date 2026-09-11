@@ -426,12 +426,33 @@ class NewSlots(unittest.TestCase):
     def test_a_mass_subject_takes_a_singular_copula(self):
         self.assertEqual(grammar.render(("mass", "copula"), ["fortune", "be"]), "fortune is")
 
+    def test_a_repeat_slot_echoes_an_earlier_word(self):
+        one = ("the", grammar.SINGULAR)
+        structure = ("article", "noun", "copula", "article", "=1")
+        words = [one, "key", "be", one, None]
+        self.assertEqual(grammar.render(structure, words), "the key is the key")
+
+    def test_a_repeat_slot_carries_no_bits_and_no_chunk(self):
+        plain = ("article", "noun")
+        echoed = ("article", "noun", "copula", "article", "=1")
+        self.assertEqual(grammar.chunks(plain), grammar.chunks(echoed))
+        gained = grammar.structure_bits(echoed, self.pools) - grammar.structure_bits(plain, self.pools)
+        expected = entropy.bits_for([len(self.pools["copula"]), len(self.pools["article"])])
+        self.assertAlmostEqual(gained, expected)
+
+    def test_compose_reuses_rather_than_drawing_for_a_repeat(self):
+        structure = ("noun", "=0", "=0")
+        words = grammar.compose(structure, self.pools, derive.RandomStream())
+        self.assertEqual(len(set(words)), 1)
+
     def test_imperative_keeps_the_base_form(self):
         self.assertEqual(grammar.render(("imperative", "preposition"), ["believe", "in"]), "believe in")
 
     def test_shapes_use_known_slots_and_count_chunks(self):
         for name, structure in grammar.SHAPES.items():
             for slot in structure:
+                if grammar.repeats(slot):
+                    continue
                 self.assertIn(slot, self.pools, f"{name}: {slot}")
             self.assertGreater(grammar.chunks(structure), 0, name)
             self.assertLess(grammar.chunks(structure), len(structure) + 1, name)

@@ -106,7 +106,9 @@ drawn from:
 
 | shape | words | chunks | bits | bits/chunk |
 |---|---|---|---|---|
+| answer | 9 | 2 | 42.2 | 21.1 |
 | signal | 10 | 4 | 74.6 | 18.6 |
+| hope | 13 | 5 | 70.8 | 14.2 |
 | aunt | 13 | 7 | 98.1 | 14.0 |
 | petty | 8 | 5 | 65.8 | 13.2 |
 | vessels | 7 | 4 | 50.7 | 12.7 |
@@ -114,7 +116,14 @@ drawn from:
 | camels | 6 | 6 | 59.5 | 9.9 |
 
 A repeated prepositional phrase is the best trade in the table: `of the ___` costs one
-chunk and carries 21.4 bits.
+chunk and carries 21.4 bits. A slot written `=3` echoes whatever was rendered at
+position 3 — it draws no word, so it carries no entropy and adds no chunk, but the
+determiner and copula framing it are rolled fresh. That is why `the answer key is the
+answer is the key` leads on bits per chunk: each `is the ___` adds 8.2 bits to a phrase
+the reader still holds as two words.
+
+Duplicates are never suppressed. Independent draws are the baseline; forbidding a
+repeat would sample without replacement and carry marginally fewer bits, not more.
 
 Four lists serve these shapes: 216 mass nouns, 8 conjunctions, 8 copulas and the 7
 weekdays. Mass nouns are never pluralised and never take a determiner; copulas are

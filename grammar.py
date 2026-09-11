@@ -8,6 +8,8 @@ from _copulas import copula
 from _mass import mass
 from _nouns import noun
 from _prepositions import preposition
+from _pronouns import pronoun
+from _subordinators import subordinator
 from _verbs import verb
 from _weekdays import weekday
 
@@ -52,6 +54,11 @@ COPULA_FORMS = {"be": ("is", "are")}
 # plurals are used.
 SLOT_SOURCE = {"bare_noun": "noun", "bare_plural": "noun", "imperative": "verb"}
 BARE = ("mass", "weekday", "bare_noun", "bare_plural")
+
+# A slot written "=3" repeats whatever was rendered at position 3. It draws no
+# word, so it carries no entropy and adds no chunk — the reader already holds
+# that word. The connective slots around it are still rolled fresh.
+REPEAT = "="
 
 STRUCTURES = (
     ("article", "adjective", "noun", "verb", "preposition", "article", "adjective", "noun"),
@@ -131,10 +138,17 @@ SHAPES = {
                "mass", "conjunction", "verb", "preposition", "mass"),
     "petty": ("adjective", "adverb", "copula", "article", "adjective", "noun", "preposition", "bare_noun"),
     "camels": ("adjective", "adjective", "bare_plural", "verb", "mass", "adverb"),
+    "answer": ("article", "noun", "noun", "copula", "article", "=1", "copula", "article", "=2"),
+    "hope": ("copula", "article", "adjective", "noun", "adverb", "article", "=2", "=3",
+             "subordinator", "pronoun", "adverb", "verb", "=3"),
 }
 
 CHUNKED = ("noun", "verb", "adjective", "adverb", "mass", "weekday", "bare_noun", "bare_plural",
            "imperative")
+
+
+def repeats(slot):
+    return slot.startswith(REPEAT)
 
 
 def chunks(structure):
@@ -164,6 +178,8 @@ def build_pools():
         "mass": tuple(sorted(set(mass))),
         "noun": tuple(sorted(set(noun))),
         "preposition": tuple(sorted(set(preposition))),
+        "pronoun": tuple(sorted(set(pronoun))),
+        "subordinator": tuple(sorted(set(subordinator))),
         "verb": tuple(sorted(set(verb))),
         "weekday": tuple(sorted(set(weekday))),
     }
@@ -173,7 +189,7 @@ def build_pools():
 
 
 def structure_bits(structure, pools):
-    return entropy.bits_for([len(pools[slot]) for slot in structure])
+    return entropy.bits_for([len(pools[slot]) for slot in structure if not repeats(slot)])
 
 
 def eligible_structures(pools, target_bits):
@@ -188,7 +204,10 @@ def structure_for(date_key, pools, target_bits):
 
 
 def compose(structure, pools, stream):
-    return [derive.choose(stream, pools[slot]) for slot in structure]
+    words = []
+    for slot in structure:
+        words.append(words[int(slot[1:])] if repeats(slot) else derive.choose(stream, pools[slot]))
+    return words
 
 
 def conjugate(verb):
@@ -224,7 +243,10 @@ def render(structure, words):
     rendered = []
     number = SINGULAR
     subject = SINGULAR
-    for slot, word in zip(structure, words):
+    for index, (slot, word) in enumerate(zip(structure, words)):
+        if repeats(slot):
+            rendered.append(rendered[int(slot[1:])])
+            continue
         if slot == "article":
             word, number = word
         elif slot == "noun":
