@@ -394,6 +394,54 @@ class DiceMode(unittest.TestCase):
             main.roll_phrase(self.structure, self.pools, io.StringIO(), io.StringIO("11\n"))
 
 
+class NewSlots(unittest.TestCase):
+    def setUp(self):
+        self.pools = grammar.build_pools()
+
+    def test_the_four_lists_are_present(self):
+        for name, size in (("mass", 6 ** 3), ("conjunction", 8), ("copula", 8), ("weekday", 7)):
+            self.assertEqual(len(self.pools[name]), size, name)
+
+    def test_mass_list_is_dice_clean(self):
+        self.assertEqual(len(self.pools["mass"]), 6 ** 3)
+
+    def test_borrowed_slots_share_their_source(self):
+        for slot, source in grammar.SLOT_SOURCE.items():
+            self.assertEqual(self.pools[slot], self.pools[source], slot)
+
+    def test_copula_agrees_with_its_subject(self):
+        self.assertEqual(grammar.inflect_copula("be", grammar.SINGULAR), "is")
+        self.assertEqual(grammar.inflect_copula("be", grammar.PLURAL), "are")
+        self.assertEqual(grammar.inflect_copula("seem", grammar.SINGULAR), "seems")
+        self.assertEqual(grammar.inflect_copula("seem", grammar.PLURAL), "seem")
+
+    def test_bare_plural_pluralises_and_governs_the_verb(self):
+        structure = ("bare_plural", "verb")
+        self.assertEqual(grammar.render(structure, ["camel", "kick"]), "camels kick")
+
+    def test_mass_and_weekday_stay_bare_and_singular(self):
+        self.assertEqual(grammar.render(("mass", "verb"), ["carbon", "drift"]), "carbon drifts")
+        self.assertEqual(grammar.render(("weekday", "verb"), ["tuesday", "arrive"]), "tuesday arrives")
+
+    def test_a_mass_subject_takes_a_singular_copula(self):
+        self.assertEqual(grammar.render(("mass", "copula"), ["fortune", "be"]), "fortune is")
+
+    def test_imperative_keeps_the_base_form(self):
+        self.assertEqual(grammar.render(("imperative", "preposition"), ["believe", "in"]), "believe in")
+
+    def test_shapes_use_known_slots_and_count_chunks(self):
+        for name, structure in grammar.SHAPES.items():
+            for slot in structure:
+                self.assertIn(slot, self.pools, f"{name}: {slot}")
+            self.assertGreater(grammar.chunks(structure), 0, name)
+            self.assertLess(grammar.chunks(structure), len(structure) + 1, name)
+
+    def test_shapes_render_to_their_own_length(self):
+        for name, structure in grammar.SHAPES.items():
+            words = grammar.compose(structure, self.pools, derive.RandomStream())
+            self.assertEqual(len(grammar.render(structure, words).split()), len(structure), name)
+
+
 class Pluralization(unittest.TestCase):
     def test_sibilant_endings_take_es(self):
         for base, expected in (("bus", "buses"), ("fox", "foxes"), ("watch", "watches"),

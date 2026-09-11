@@ -3,9 +3,13 @@ from hashlib import sha256
 from _adjectives import adjective
 from _adverbs import adverb
 from _articles import article
+from _conjunctions import conjunction
+from _copulas import copula
+from _mass import mass
 from _nouns import noun
 from _prepositions import preposition
 from _verbs import verb
+from _weekdays import weekday
 
 import derive
 import entropy
@@ -38,6 +42,16 @@ IRREGULAR_PLURALS = {
     "vortex": "vortices", "wharf": "wharves", "wolf": "wolves",
 }
 PLURAL_SIBILANTS = ("s", "x", "z", "ch", "sh")
+
+# Copulas are stored as lemmas and agree with their subject. Only "be" is
+# suppletive; the rest take the ordinary third-person -s in the singular.
+COPULA_FORMS = {"be": ("is", "are")}
+
+# Slots that draw from another list rather than one of their own. A bare noun
+# phrase carries no determiner, which is how mass nouns, weekdays and bare
+# plurals are used.
+SLOT_SOURCE = {"bare_noun": "noun", "bare_plural": "noun", "imperative": "verb"}
+BARE = ("mass", "weekday", "bare_noun", "bare_plural")
 
 STRUCTURES = (
     ("article", "adjective", "noun", "verb", "preposition", "article", "adjective", "noun"),
@@ -106,6 +120,27 @@ def structure_of_length(length):
     return tuple(slots)
 
 
+# Shapes drawn from phrases people actually remember. Each mirrors a baseline.
+SHAPES = {
+    "signal": ("imperative", "preposition", "article", "noun", "preposition", "article", "noun",
+               "preposition", "article", "noun"),
+    "aunt": ("article", "noun", "verb", "adjective", "bare_plural", "preposition", "article", "noun",
+             "preposition", "article", "noun", "preposition", "weekday"),
+    "vessels": ("bare_plural", "preposition", "mass", "copula", "adjective", "conjunction", "adjective"),
+    "fiscal": ("adjective", "mass", "verb", "preposition", "mass", "conjunction", "verb", "preposition",
+               "mass", "conjunction", "verb", "preposition", "mass"),
+    "petty": ("adjective", "adverb", "copula", "article", "adjective", "noun", "preposition", "bare_noun"),
+    "camels": ("adjective", "adjective", "bare_plural", "verb", "mass", "adverb"),
+}
+
+CHUNKED = ("noun", "verb", "adjective", "adverb", "mass", "weekday", "bare_noun", "bare_plural",
+           "imperative")
+
+
+def chunks(structure):
+    return sum(1 for slot in structure if slot in CHUNKED)
+
+
 def determiners():
     entries = []
     for word in sorted(set(article) - set(SPELLING_ONLY)):
@@ -120,14 +155,21 @@ def determiners():
 
 
 def build_pools():
-    return {
+    pools = {
         "adjective": tuple(sorted(set(adjective))),
         "adverb": tuple(sorted(set(adverb))),
         "article": determiners(),
+        "conjunction": tuple(sorted(set(conjunction))),
+        "copula": tuple(sorted(set(copula))),
+        "mass": tuple(sorted(set(mass))),
         "noun": tuple(sorted(set(noun))),
         "preposition": tuple(sorted(set(preposition))),
         "verb": tuple(sorted(set(verb))),
+        "weekday": tuple(sorted(set(weekday))),
     }
+    for slot, source in SLOT_SOURCE.items():
+        pools[slot] = pools[source]
+    return pools
 
 
 def structure_bits(structure, pools):
@@ -172,6 +214,12 @@ def pluralize(noun_word):
     return noun_word + "s"
 
 
+def inflect_copula(lemma, number):
+    if lemma in COPULA_FORMS:
+        return COPULA_FORMS[lemma][0 if number == SINGULAR else 1]
+    return conjugate(lemma) if number == SINGULAR else lemma
+
+
 def render(structure, words):
     rendered = []
     number = SINGULAR
@@ -183,8 +231,15 @@ def render(structure, words):
             subject = number
             if number == PLURAL:
                 word = pluralize(word)
+        elif slot == "bare_plural":
+            subject = number = PLURAL
+            word = pluralize(word)
+        elif slot in ("mass", "weekday", "bare_noun"):
+            subject = number = SINGULAR
         elif slot == "verb":
             word = word if subject == PLURAL else conjugate(word)
+        elif slot == "copula":
+            word = inflect_copula(word, subject)
         rendered.append(word)
     for index, word in enumerate(rendered[:-1]):
         if word == "a" and rendered[index + 1][:1] in "aeiou":

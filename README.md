@@ -93,6 +93,33 @@ python tools/dice_table.py article
 python tools/dice_table.py noun --columns 6 > nouns.txt
 ```
 
+## Shapes people remember
+
+Recall is bounded at roughly seven chunks, plus or minus two, where a chunk is one
+content word. Determiners, prepositions, conjunctions and copulas are connective
+tissue: nearly free to remember, and not free at all in entropy. A phrase built to
+exploit that carries more bits per unit of memory than a longer one built of content
+words alone.
+
+`tools/shape_report.py` measures the shipped shapes against the phrases they were
+drawn from:
+
+| shape | words | chunks | bits | bits/chunk |
+|---|---|---|---|---|
+| signal | 10 | 4 | 74.6 | 18.6 |
+| aunt | 13 | 7 | 98.1 | 14.0 |
+| petty | 8 | 5 | 65.8 | 13.2 |
+| vessels | 7 | 4 | 50.7 | 12.7 |
+| fiscal | 13 | 8 | 96.1 | 12.0 |
+| camels | 6 | 6 | 59.5 | 9.9 |
+
+A repeated prepositional phrase is the best trade in the table: `of the ___` costs one
+chunk and carries 21.4 bits.
+
+Four lists serve these shapes: 216 mass nouns, 8 conjunctions, 8 copulas and the 7
+weekdays. Mass nouns are never pluralised and never take a determiner; copulas are
+stored as lemmas and agree with their subject; an imperative verb keeps its base form.
+
 ## Word lists
 
 The four content lists — adjective, adverb, noun, verb — hold 1296 words each, so a
