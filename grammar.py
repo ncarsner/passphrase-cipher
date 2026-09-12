@@ -164,6 +164,20 @@ SHAPES = {
 CHUNKED = ("noun", "verb", "adjective", "adverb", "mass", "weekday", "bare_noun", "bare_plural",
            "imperative")
 
+# Content slots carry both cases. A list of 1296 lowercase words plus its 1296
+# capitalised counterparts is 2592 entries: exactly +1 bit, and still dice-clean —
+# 6**5 is 7776, which is three times 2592, so five dice map on with no reroll.
+#
+# The capital is drawn, not decided. A phrase reading "our Galleries" holds a bit
+# precisely because the reader could not have predicted the capital, which is also
+# why it is lost outright to a system that normalises text before comparing. Use
+# --lowercase against such a system: the bits were never there to lose.
+#
+# Weekdays are excluded. They are proper nouns whose natural form is already
+# capitalised, so a lowercase variant would be the odd one rather than the marked one.
+CASED = ("noun", "verb", "adjective", "adverb", "mass", "bare_noun", "bare_plural",
+         "imperative")
+
 # Recall is bounded at roughly seven chunks. A shape is judged by what it carries
 # once it has spent that budget, so each one records the phrase it grows by.
 RECALL_BUDGET = 7
@@ -178,6 +192,27 @@ GROWTH = {
     "answer": ("copula", "article", "=1"),
     "hope": ("conjunction", "adverb", "verb", "=3"),
 }
+
+
+def upper_first(word):
+    return word[:1].upper() + word[1:]
+
+
+def lower_first(word):
+    return word[:1].lower() + word[1:]
+
+
+def is_capitalized(word):
+    return word[:1].isupper()
+
+
+def both_cases(words):
+    """A list and its capitalised counterparts, paired by construction.
+
+    Every entry gets its counterpart in the same pass, so a word can never enter
+    the pool unpaired and the doubling is always exactly one bit.
+    """
+    return tuple(sorted(set(words) | {upper_first(word) for word in words}))
 
 
 def repeats(slot):
@@ -219,7 +254,7 @@ def determiners():
     return tuple(sorted(entries))
 
 
-def build_pools():
+def build_pools(mixed_case=True):
     pools = {
         "adjective": tuple(sorted(set(adjective))),
         "adverb": tuple(sorted(set(adverb))),
@@ -234,6 +269,10 @@ def build_pools():
         "verb": tuple(sorted(set(verb))),
         "weekday": tuple(sorted(set(weekday))),
     }
+    if mixed_case:
+        for slot in pools:
+            if slot in CASED:
+                pools[slot] = both_cases(pools[slot])
     for slot, source in SLOT_SOURCE.items():
         pools[slot] = pools[source]
     return pools
@@ -262,6 +301,8 @@ def compose(structure, pools, stream):
 
 
 def conjugate(verb):
+    if is_capitalized(verb):
+        return upper_first(conjugate(lower_first(verb)))
     head, separator, tail = verb.partition(" ")
     if separator:
         return f"{conjugate(head)}{separator}{tail}"
@@ -275,6 +316,8 @@ def conjugate(verb):
 
 
 def pluralize(noun_word):
+    if is_capitalized(noun_word):
+        return upper_first(pluralize(lower_first(noun_word)))
     if noun_word in IRREGULAR_PLURALS:
         return IRREGULAR_PLURALS[noun_word]
     if noun_word.endswith(PLURAL_SIBILANTS):
@@ -327,6 +370,6 @@ def render(structure, words):
             word = inflect_copula(word, subject)
         rendered.append(word)
     for index, word in enumerate(rendered[:-1]):
-        if word == "a" and rendered[index + 1][:1] in "aeiou":
+        if word == "a" and rendered[index + 1][:1].lower() in "aeiou":
             rendered[index] = "an"
     return " ".join(rendered)

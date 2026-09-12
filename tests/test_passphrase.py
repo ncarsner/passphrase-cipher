@@ -220,10 +220,12 @@ class Grammar(unittest.TestCase):
 
 
 class WordLists(unittest.TestCase):
+    """The lists as authored. Casing is applied when the pools are built, not stored."""
+
     DICE_CLEAN = ("adjective", "adverb", "noun", "verb")
 
     def setUp(self):
-        self.pools = grammar.build_pools()
+        self.pools = grammar.build_pools(mixed_case=False)
 
     def test_content_lists_are_dice_clean(self):
         for name in self.DICE_CLEAN:
@@ -300,7 +302,7 @@ class Conjugation(unittest.TestCase):
         self.assertEqual(grammar.conjugate("mess up"), "messes up")
 
     def test_no_verb_in_the_list_is_phrasal(self):
-        self.assertEqual([v for v in grammar.build_pools()["verb"] if " " in v], [])
+        self.assertEqual([v for v in grammar.build_pools(mixed_case=False)["verb"] if " " in v], [])
 
     def test_every_verb_conjugates_to_a_distinct_form(self):
         pools = grammar.build_pools()
@@ -308,7 +310,7 @@ class Conjugation(unittest.TestCase):
         self.assertEqual(len(set(forms)), len(forms))
 
     def test_regular_verbs_keep_their_stem(self):
-        pools = grammar.build_pools()
+        pools = grammar.build_pools(mixed_case=False)
         for base in pools["verb"]:
             if base in grammar.IRREGULAR_VERBS:
                 continue
@@ -396,7 +398,7 @@ class DiceMode(unittest.TestCase):
 
 class NewSlots(unittest.TestCase):
     def setUp(self):
-        self.pools = grammar.build_pools()
+        self.pools = grammar.build_pools(mixed_case=False)
 
     def test_the_four_lists_are_present(self):
         for name, size in (("mass", 6 ** 3), ("conjunction", 8), ("copula", 8), ("weekday", 7)):
@@ -494,19 +496,19 @@ class Pluralization(unittest.TestCase):
             self.assertEqual(grammar.pluralize(base), expected)
 
     def test_every_noun_pluralizes_to_a_word(self):
-        for base in grammar.build_pools()["noun"]:
+        for base in grammar.build_pools(mixed_case=False)["noun"]:
             plural = grammar.pluralize(base)
             self.assertRegex(plural, r"^[a-z]+(?:-[a-z]+)*$", base)
 
     def test_regular_nouns_keep_their_stem(self):
-        for base in grammar.build_pools()["noun"]:
+        for base in grammar.build_pools(mixed_case=False)["noun"]:
             if base in grammar.IRREGULAR_PLURALS:
                 continue
             stem = base[:-1] if base.endswith("y") and base[-2] not in "aeiou" else base
             self.assertTrue(grammar.pluralize(base).startswith(stem), base)
 
     def test_every_irregular_is_a_noun_in_the_list(self):
-        nouns = set(grammar.build_pools()["noun"])
+        nouns = set(grammar.build_pools(mixed_case=False)["noun"])
         stray = sorted(w for w in grammar.IRREGULAR_PLURALS if w not in nouns)
         self.assertEqual(stray, [], f"irregulars with no noun: {stray}")
 
@@ -729,7 +731,7 @@ class PasswordComparison(unittest.TestCase):
         self.assertFalse(entropy.survives(entropy.password_bits(8), 90, 1e12))
 
     def test_a_thirteen_word_phrase_matches_sixteen_random_characters(self):
-        pools = grammar.build_pools()
+        pools = grammar.build_pools(mixed_case=False)
         bits = grammar.structure_bits(grammar.structure_of_length(13), pools)
         self.assertAlmostEqual(bits, entropy.password_bits(16), delta=0.5)
         self.assertTrue(entropy.survives(bits, 365, 1e12))
@@ -741,7 +743,7 @@ class PasswordComparison(unittest.TestCase):
 
 class RotationWindows(unittest.TestCase):
     def setUp(self):
-        self.pools = grammar.build_pools()
+        self.pools = grammar.build_pools(mixed_case=False)
 
     def phrase_bits(self, words):
         return grammar.structure_bits(grammar.structure_of_length(words), self.pools)
@@ -772,10 +774,14 @@ class RotationWindows(unittest.TestCase):
                                 f"--words {words} at {days}d")
 
 class RotationThresholds(unittest.TestCase):
-    """The window a secret outlasts is derived from its bits, never chosen."""
+    """The window a secret outlasts is derived from its bits, never chosen.
+
+    Measured against the normalised floor, the entropy that survives a system
+    which folds case before comparing.
+    """
 
     def setUp(self):
-        self.pools = grammar.build_pools()
+        self.pools = grammar.build_pools(mixed_case=False)
 
     def phrase_bits(self, words):
         return grammar.structure_bits(grammar.structure_of_length(words), self.pools)
@@ -843,3 +849,103 @@ class RotationThresholds(unittest.TestCase):
     def test_describe_keeps_a_decimal_below_ten_units(self):
         self.assertEqual(entropy.describe(60 * 60 * 1.8), "1.8 hours")
         self.assertEqual(entropy.describe(60 * 60 * 24 * 7.3), "7.3 days")
+
+
+class MixedCase(unittest.TestCase):
+    """Every cased word enters the pool with its counterpart, or the bit is not there."""
+
+    def setUp(self):
+        self.lower = grammar.build_pools(mixed_case=False)
+        self.mixed = grammar.build_pools()
+
+    def test_every_word_in_a_cased_pool_has_its_counterpart(self):
+        for slot in grammar.CASED:
+            pool = set(self.mixed[slot])
+            for word in pool:
+                counterpart = (grammar.lower_first(word) if grammar.is_capitalized(word)
+                               else grammar.upper_first(word))
+                self.assertIn(counterpart, pool, f"{slot}: {word} has no counterpart")
+
+    def test_a_cased_pool_is_exactly_twice_its_source(self):
+        for slot in grammar.CASED:
+            self.assertEqual(len(self.mixed[slot]), 2 * len(self.lower[slot]), slot)
+
+    def test_doubling_is_exactly_one_bit(self):
+        for slot in grammar.CASED:
+            gain = entropy.bits_for([len(self.mixed[slot])]) - entropy.bits_for([len(self.lower[slot])])
+            self.assertAlmostEqual(gain, 1.0, places=9, msg=slot)
+
+    def test_cased_pools_stay_dice_clean(self):
+        for slot in grammar.CASED:
+            size = len(self.mixed[slot])
+            count, span, accepted = dice.reach(size)
+            self.assertEqual(accepted, span, f"{slot}: {size} entries reroll {span - accepted}/{span}")
+
+    def test_a_capital_never_appears_inside_a_word(self):
+        for slot in grammar.CASED:
+            for word in self.mixed[slot]:
+                self.assertEqual(grammar.lower_first(word), word.lower(), f"{slot}: {word}")
+
+    def test_function_words_and_weekdays_are_never_cased(self):
+        for slot in self.mixed:
+            if slot in grammar.CASED:
+                continue
+            self.assertEqual(self.mixed[slot], self.lower[slot], slot)
+
+    def test_weekdays_are_excluded_on_purpose(self):
+        self.assertNotIn("weekday", grammar.CASED)
+
+    def test_inflection_preserves_a_capital(self):
+        self.assertEqual(grammar.pluralize("Child"), "Children")
+        self.assertEqual(grammar.pluralize("Baby"), "Babies")
+        self.assertEqual(grammar.pluralize("X-ray"), "X-rays")
+        self.assertEqual(grammar.conjugate("Have"), "Has")
+        self.assertEqual(grammar.conjugate("Carry"), "Carries")
+        self.assertEqual(grammar.conjugate("Mess up"), "Messes up")
+
+    def test_an_is_chosen_by_the_letter_not_by_the_case(self):
+        singular = ("a", grammar.SINGULAR)
+        self.assertEqual(grammar.render(("article", "noun"), [singular, "Apple"]), "an Apple")
+        self.assertEqual(grammar.render(("article", "noun"), [singular, "apple"]), "an apple")
+        self.assertEqual(grammar.render(("article", "noun"), [singular, "Moth"]), "a Moth")
+
+    def test_normalising_text_costs_one_bit_per_content_word(self):
+        structure = grammar.structure_of_length(13)
+        mixed = grammar.structure_bits(structure, self.mixed)
+        folded = grammar.structure_bits(structure, self.lower)
+        self.assertAlmostEqual(mixed - folded, grammar.chunks(structure), places=9)
+
+    def test_normalising_text_cannot_cost_more_than_it_added(self):
+        """The worst case is the lowercase figure, never worse than it."""
+        for words in range(2, 25):
+            structure = grammar.structure_of_length(words)
+            folded = grammar.structure_bits(structure, self.lower)
+            mixed = grammar.structure_bits(structure, self.mixed)
+            self.assertGreaterEqual(mixed, folded, words)
+
+    def test_a_phrase_renders_the_same_length_either_way(self):
+        stream = derive.RandomStream()
+        structure = grammar.structure_of_length(13)
+        for pools in (self.lower, self.mixed):
+            phrase = grammar.render(structure, grammar.compose(structure, pools, stream))
+            self.assertEqual(len(phrase.split()), len(structure))
+
+    def test_the_cli_reports_both_figures(self):
+        errors = io.StringIO()
+        stdout, stderr = sys.stdout, sys.stderr
+        sys.stdout, sys.stderr = io.StringIO(), errors
+        try:
+            main.main(["--words", "13"])
+        finally:
+            sys.stdout, sys.stderr = stdout, stderr
+        self.assertIn("normalised", errors.getvalue())
+
+    def test_lowercase_flag_suppresses_the_second_figure(self):
+        errors = io.StringIO()
+        stdout, stderr = sys.stdout, sys.stderr
+        sys.stdout, sys.stderr = io.StringIO(), errors
+        try:
+            main.main(["--words", "13", "--lowercase"])
+        finally:
+            sys.stdout, sys.stderr = stdout, stderr
+        self.assertNotIn("normalised", errors.getvalue())

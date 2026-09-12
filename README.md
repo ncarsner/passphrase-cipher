@@ -38,6 +38,8 @@ Options:
 - `--words N` — build a phrase of exactly N words instead of letting the date pick a
   shape; any length from two words up
 - `--at ISO` — generate for another moment
+- `--lowercase` — draw content words in one case, for a system that normalizes text
+  before comparing; costs one bit per content word and reports the honest figure
 - `--quiet` — phrase only
 
 ## How long a phrase should be
@@ -281,6 +283,10 @@ Printable ASCII is 95 characters, `log2(95)` = 6.5699 bits each. That is the cei
 for a password of a given length, reached only if every character is drawn uniformly
 at random — which is what a password manager does and what a person does not.
 
+Every phrase figure in this section and the next is the **normalized floor**: the
+entropy that survives a system which folds case before comparing. Mixed case adds one
+bit per content word on top, and is never counted here.
+
 | password | bits | strength |
 |---|---|---|
 | 8 characters, uniform | 52.6 | weak |
@@ -421,6 +427,80 @@ to be taken on faith:
 python tools/password_report.py
 python tools/password_report.py --expiry 30 --rate 1e10
 ```
+
+## Mixed case and normalizing text
+
+Content words are drawn from a list that holds both cases. A 1296-word list plus its
+1296 capitalised counterparts is 2592 entries — **exactly one more bit**, since
+doubling a list is one bit by definition. `--words 13` has seven content slots, so it
+carries 111.9 bits rather than 104.9.
+
+The capital is **drawn, not decided**. A phrase reading `our Galleries` holds a bit
+because the reader could not have predicted the capital. A rule — capitalise the
+first word, capitalise proper nouns — is predictable, applies equally to the
+attacker, and is worth nothing. There is no arrangement that is both unpredictable
+and natural: either the dice choose the case and it must be remembered, or a rule
+chooses it and it carries no entropy.
+
+The doubling stays dice-clean. 6^5 is 7776, which is three times 2592, so five dice
+map on with no reroll at all. Mass nouns go 216 to 432, still four dice and no
+reroll.
+
+| slot | entries | dice | reroll | bits |
+|---|---|---|---|---|
+| noun, verb, adjective, adverb | 2592 | 5 | 0% | 11.34 |
+| mass | 432 | 4 | 0% | 8.75 |
+
+### Normalizing text
+
+A receiving system that **normalizes text** — folds case before comparing — collapses
+`Mother` and `mother` back into one entry. The seven bits are gone, silently and
+without an error.
+
+The worst case is a return to the lowercase figure, never below it, so nothing is
+risked by drawing mixed case. The CLI prints both:
+
+```
+entropy    111.9 bits (very strong); 75,304,949,475,632 years at 1e12 guesses/sec
+normalised 104.9 bits (very strong) if the receiving system normalises text
+```
+
+Use `--lowercase` against a system known to normalize. It draws content words in one
+case and reports the one honest figure rather than a number the system will discard.
+
+Every claim elsewhere in this README — the comparison against random passwords, the
+rotation windows — is stated at the **normalized floor**, the entropy that survives
+case folding. Mixed case is upside, never the basis of a claim.
+
+Function words are never cased. A capitalised `The` in the middle of a phrase reads
+as an error rather than a feature, and four determiners and two prepositions would
+add six bits that make the phrase harder to trust. Weekdays are excluded too: they
+are proper nouns already, so a lowercase `friday` would be the odd variant rather
+than the marked one.
+
+### Adding words to a cased list
+
+**Never write a capitalised entry into a source list.** The source lists in
+`_nouns.py`, `_verbs.py`, `_adjectives.py`, `_adverbs.py` and `_mass.py` hold
+lowercase words only. `grammar.build_pools` applies the casing, pairing every word
+with its counterpart in the same pass.
+
+A word therefore cannot enter the pool unpaired, and the doubling is always exactly
+one bit. A hand-written pair could be forgotten, mistyped, or duplicated — each of
+which would quietly change the list size, break dice-cleanliness, and make the
+entropy figure wrong.
+
+Tests enforce all of it: every word in a cased pool has its counterpart, each cased
+pool is exactly twice its source, the gain is exactly 1.000 bit, every cased pool is
+dice-clean, and no capital appears anywhere but the first letter.
+
+### Validating a phrase the user chose
+
+Not built. The pieces are in place for it — the pools are addressable, `structure_bits`
+prices any structure, and the cased pools make case-sensitivity explicit — so a mode
+that parses a user-supplied phrase, matches each word to a slot, and reports the bits
+it would have carried is a natural next step. Until then this generates phrases and
+does not judge them.
 
 ## Word lists
 

@@ -39,6 +39,9 @@ def parse_args(argv=None):
                         help="build a phrase of exactly this many words, instead of letting the "
                         "date pick a shape that meets --bits")
     parser.add_argument("--at", help="ISO timestamp to generate for, instead of now")
+    parser.add_argument("--lowercase", action="store_true",
+                        help="draw content words in lowercase only, for a system that normalises "
+                        "text before comparing; costs one bit per content word")
     parser.add_argument("--quiet", action="store_true", help="print the phrase only")
     return parser.parse_args(argv)
 
@@ -87,7 +90,7 @@ def main(argv=None):
     args = parse_args(argv)
     when = datetime.fromisoformat(args.at) if args.at else datetime.now()
 
-    pools = grammar.build_pools()
+    pools = grammar.build_pools(mixed_case=not args.lowercase)
     key = functions.date_key(when, args.rotate)
     if args.words:
         structure = grammar.structure_of_length(args.words)
@@ -119,6 +122,10 @@ def main(argv=None):
             f"{span} at 1e12 guesses/sec",
             file=sys.stderr,
         )
+        if not args.lowercase:
+            folded = grammar.structure_bits(structure, grammar.build_pools(mixed_case=False))
+            print(f"normalised {folded:.1f} bits ({entropy.strength(folded)}) if the receiving "
+                  f"system normalises text before comparing", file=sys.stderr)
 
 
 if __name__ == "__main__":

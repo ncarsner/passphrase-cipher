@@ -35,7 +35,7 @@ def main():
                         help="chunks a reader is expected to hold, default 7")
     args = parser.parse_args()
 
-    pools = grammar.build_pools()
+    pools = grammar.build_pools(mixed_case=False)  # the normalised floor
     stream = derive.RandomStream()
     shapes = {name: (grammar.structure_bits(s, pools), grammar.chunks(s))
               for name, s in grammar.SHAPES.items()}
