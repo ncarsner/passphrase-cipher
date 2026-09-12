@@ -132,6 +132,20 @@ def structure_of_length(length):
 
 
 # Shapes drawn from phrases people actually remember. Each mirrors a baseline.
+# The phrases these shapes were taken from. Each shape is the grammar of one
+# phrase a person found memorable; the wording is kept so the measurements can be
+# read against the thing they measure rather than against a name.
+BASELINES = {
+    "signal": "believe in the power of the signal of the noise",
+    "aunt": "your aunt planted silver maples in a corner of her garden on tuesday",
+    "vessels": "vessels of fortune are soft-spoken and polite",
+    "fiscal": "fiscal responsibility begins at youth and fades in college and returns in adulthood",
+    "petty": "petty still is the watchful eye of mother",
+    "camels": "crafty quiet camels kick carbon quickly",
+    "answer": "the answer key is the answer is the key",
+    "hope": "is a lost hope ever a lost hope if you never lost hope",
+}
+
 SHAPES = {
     "signal": ("imperative", "preposition", "article", "noun", "preposition", "article", "noun",
                "preposition", "article", "noun"),

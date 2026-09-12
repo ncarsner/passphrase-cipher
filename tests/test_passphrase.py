@@ -679,3 +679,61 @@ class PronounAgreement(unittest.TestCase):
         for word in grammar.build_pools()["pronoun"]:
             rendered = grammar.render(("pronoun", "copula"), [word, "be"])
             self.assertIn(rendered.split()[1], ("am", "is", "are"), rendered)
+
+
+class Baselines(unittest.TestCase):
+    def test_every_shape_records_the_phrase_it_came_from(self):
+        self.assertEqual(sorted(grammar.BASELINES), sorted(grammar.SHAPES))
+
+    def test_baselines_are_plain_lowercase_phrases(self):
+        for name, phrase in grammar.BASELINES.items():
+            self.assertEqual(phrase, phrase.strip().lower(), name)
+            self.assertGreater(len(phrase.split()), 4, name)
+
+    def test_a_shape_is_no_longer_than_its_baseline(self):
+        for name, phrase in grammar.BASELINES.items():
+            self.assertLessEqual(len(grammar.SHAPES[name]), len(phrase.split()), name)
+
+    def test_the_readme_quotes_every_baseline(self):
+        readme = (Path(__file__).resolve().parent.parent / "README.md").read_text()
+        for name, phrase in grammar.BASELINES.items():
+            self.assertIn(phrase, readme, f"{name} is not written out in the README")
+
+
+class PasswordComparison(unittest.TestCase):
+    def test_printable_ascii_is_the_span_of_the_range(self):
+        self.assertEqual(entropy.PRINTABLE, 0x7E - 0x20 + 1)
+        self.assertEqual(sum(entropy.CHARACTER_CLASSES.values()), entropy.PRINTABLE)
+
+    def test_a_password_is_worth_its_length_times_the_alphabet(self):
+        self.assertAlmostEqual(entropy.password_bits(8), 8 * log2(95))
+        self.assertAlmostEqual(entropy.password_bits(16), 16 * log2(95))
+
+    def test_a_composition_rule_costs_entropy(self):
+        for length in (8, 12, 16, 20):
+            self.assertLess(entropy.composition_bits(length), entropy.password_bits(length),
+                            f"length {length}")
+
+    def test_a_composition_rule_costs_less_as_the_password_grows(self):
+        losses = [entropy.password_bits(n) - entropy.composition_bits(n) for n in (8, 12, 16, 20)]
+        self.assertEqual(losses, sorted(losses, reverse=True))
+
+    def test_a_single_class_admits_only_its_own_characters(self):
+        self.assertAlmostEqual(entropy.composition_bits(4, {"digits": 10}), 4 * log2(10))
+
+    def test_the_window_grows_with_time_and_with_rate(self):
+        self.assertGreater(entropy.window_bits(90, 1e12), entropy.window_bits(30, 1e12))
+        self.assertGreater(entropy.window_bits(90, 1e12), entropy.window_bits(90, 1e10))
+
+    def test_eight_random_characters_do_not_outlast_their_own_expiry(self):
+        self.assertFalse(entropy.survives(entropy.password_bits(8), 90, 1e12))
+
+    def test_a_thirteen_word_phrase_matches_sixteen_random_characters(self):
+        pools = grammar.build_pools()
+        bits = grammar.structure_bits(grammar.structure_of_length(13), pools)
+        self.assertAlmostEqual(bits, entropy.password_bits(16), delta=0.5)
+        self.assertTrue(entropy.survives(bits, 365, 1e12))
+
+    def test_a_thirteen_word_phrase_fits_the_recall_budget(self):
+        self.assertLessEqual(grammar.chunks(grammar.structure_of_length(13)),
+                             grammar.RECALL_BUDGET)

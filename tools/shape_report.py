@@ -18,16 +18,7 @@ import derive
 import entropy
 import grammar
 
-BASELINES = {
-    "signal": "believe in the power of the signal of the noise",
-    "aunt": "your aunt planted silver maples in a corner of her garden on tuesday",
-    "vessels": "vessels of fortune are soft-spoken and polite",
-    "fiscal": "fiscal responsibility begins at youth and fades in college and returns in adulthood",
-    "petty": "petty still is the watchful eye of mother",
-    "camels": "crafty quiet camels kick carbon quickly",
-    "answer": "the answer key is the answer is the key",
-    "hope": "is a lost hope ever a lost hope if you never lost hope",
-}
+BASELINES = grammar.BASELINES
 
 HEADER = f"{'shape':<9}{'words':>6}{'chunks':>7}{'bits':>7}{'b/chunk':>9}  {'strength':<12}"
 

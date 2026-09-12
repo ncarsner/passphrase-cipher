@@ -115,6 +115,62 @@ python tools/dice_table.py article
 python tools/dice_table.py noun --columns 6 > nouns.txt
 ```
 
+## The baseline phrases
+
+The shapes shipped here are not invented. Each one is the skeleton of a phrase that
+a person actually found memorable, contributed as a baseline to measure against. The
+phrases are the whole premise of the design, so they are written out in full rather
+than referred to by name:
+
+| shape | baseline phrase |
+|---|---|
+| signal | believe in the power of the signal of the noise |
+| aunt | your aunt planted silver maples in a corner of her garden on tuesday |
+| vessels | vessels of fortune are soft-spoken and polite |
+| fiscal | fiscal responsibility begins at youth and fades in college and returns in adulthood |
+| petty | petty still is the watchful eye of mother |
+| camels | crafty quiet camels kick carbon quickly |
+| answer | the answer key is the answer is the key |
+| hope | is a lost hope ever a lost hope if you never lost hope |
+
+Each was parsed into a part-of-speech structure, and that structure becomes a shape
+the generator can fill from the word lists. What the phrase is *about* is discarded —
+only its grammar survives, because meaning is what an attacker can guess and grammar
+is not.
+
+### What is measured
+
+Four numbers, computed the same way for every phrase, by `tools/shape_report.py`:
+
+- **words** — tokens in the phrase. The cost of typing it.
+- **chunks** — content words only: nouns, verbs, adjectives, adverbs. Determiners,
+  prepositions, conjunctions, copulas and pronouns are not counted. This is the cost
+  of *remembering* it.
+- **bits** — `sum(log2(list size))` over every slot that draws a word. A slot that
+  echoes an earlier one draws nothing and contributes nothing.
+- **strength** — the band the bits fall in: trivial, weak, adequate (60), strong (77),
+  very strong (100), excessive (128).
+
+### How they rank
+
+**Total bits, among the phrases that fit the chunk budget.** Nothing else. Bits are
+what an attacker faces; chunks are what the reader can hold. A phrase that overruns
+the budget is disqualified rather than discounted, and among those that fit, more
+bits is simply better.
+
+| shape | baseline | words | chunks | bits | strength |
+|---|---|---|---|---|---|
+| aunt | your aunt planted silver maples in a corner of her garden on tuesday | 13 | 7 | 98.1 | strong |
+| fiscal | fiscal responsibility begins at youth and fades in college and returns in adulthood | 13 | 8 | 96.1 | strong |
+| signal | believe in the power of the signal of the noise | 10 | 4 | 74.6 | adequate |
+| hope | is a lost hope ever a lost hope if you never lost hope | 13 | 5 | 70.8 | adequate |
+| petty | petty still is the watchful eye of mother | 8 | 5 | 65.8 | adequate |
+| camels | crafty quiet camels kick carbon quickly | 6 | 6 | 59.5 | weak |
+| vessels | vessels of fortune are soft-spoken and polite | 7 | 4 | 50.7 | weak |
+| answer | the answer key is the answer is the key | 9 | 2 | 42.2 | weak |
+
+`fiscal` is the only baseline that overruns seven chunks, and only by one.
+
 ## Shapes people remember
 
 Recall is bounded at roughly seven chunks, plus or minus two, where a chunk is one
@@ -135,18 +191,7 @@ short of entropy it could have had for free. Ranked on the rate, `the answer key
 the answer is the key` came first at 21.1 bits per chunk — and it is the weakest
 phrase in the table at 42.2 bits.
 
-So shapes rank on total bits, filtered by the budget:
-
-| shape | words | chunks | bits | strength | fits 7 |
-|---|---|---|---|---|---|
-| aunt | 13 | 7 | 98.1 | strong | yes |
-| fiscal | 13 | 8 | 96.1 | strong | no, +1 |
-| signal | 10 | 4 | 74.6 | adequate | yes |
-| hope | 13 | 5 | 70.8 | adequate | yes |
-| petty | 8 | 5 | 65.8 | adequate | yes |
-| camels | 6 | 6 | 59.5 | weak | yes |
-| vessels | 7 | 4 | 50.7 | weak | yes |
-| answer | 9 | 2 | 42.2 | weak | yes |
+That is why the ranking above is on total bits, filtered by the budget.
 
 ### What a chunk is worth
 
@@ -229,6 +274,100 @@ Four lists serve these shapes: 216 mass nouns, 8 conjunctions, 8 copulas and the
 weekdays. Mass nouns are never pluralised and never take a determiner; copulas are
 stored as lemmas and agree with their subject, including `i am`; an imperative verb
 keeps its base form.
+
+## Against a random password
+
+Printable ASCII is 95 characters, `log2(95)` = 6.5699 bits each. That is the ceiling
+for a password of a given length, reached only if every character is drawn uniformly
+at random — which is what a password manager does and what a person does not.
+
+| password | bits | strength |
+|---|---|---|
+| 8 characters, uniform | 52.6 | weak |
+| 8 characters, all four classes required | 51.4 | weak |
+| 12 characters, uniform | 78.8 | strong |
+| 16 characters, uniform | 105.1 | very strong |
+| 16 characters, all four classes required | 104.8 | very strong |
+
+A composition rule — one upper, one lower, one digit, one symbol — **removes**
+strings from the space rather than adding them, so it costs entropy rather than
+buying it: 1.13 bits at length 8, 0.29 at length 16. Small, but the sign is the point.
+The rule exists to stop people choosing `password`, and it does that by narrowing the
+space, not by widening it.
+
+### Where the phrases land
+
+| setting | bits | chunks | equivalent |
+|---|---|---|---|
+| `--words 6` | 51.7 | 4 | 7.9 random characters |
+| `--words 8` | 67.9 | 5 | 10.3 random characters |
+| `--words 10` | 83.5 | 6 | 12.7 random characters |
+| `--words 12` | 99.7 | 7 | 15.2 random characters |
+| **`--words 13`** | **104.9** | **7** | **16.0 random characters** |
+| `--words 16` | 131.5 | 9 | 20.0 random characters |
+
+`--words 13` is a 16-character uniformly random password to within a fifth of a bit,
+and it is a sentence rather than sixteen characters of line noise. That is the whole
+claim of the system, stated as a number: **the same entropy, at seven chunks of
+memory instead of sixteen unrelated symbols.**
+
+### What expiry is worth
+
+A rotation policy assumes the secret can be exhausted, and bounds how long the
+attacker has to do it. That assumption is checkable. An attacker running 10^12
+guesses per second against a captured hash covers, inside one window:
+
+| window | guesses | reach |
+|---|---|---|
+| 30 days | 2.6e18 | 2^61.2 |
+| 60 days | 5.2e18 | 2^62.2 |
+| 90 days | 7.8e18 | 2^62.8 |
+| 365 days | 3.2e19 | 2^64.8 |
+
+So a 90-day policy protects nothing below about 63 bits:
+
+| secret | bits | 30d | 60d | 90d | 365d | time to exhaust |
+|---|---|---|---|---|---|---|
+| 8 characters, uniform | 52.6 | gone | gone | gone | gone | 55 minutes |
+| 8 characters, all four classes | 51.4 | gone | gone | gone | gone | 25 minutes |
+| 16 characters, uniform | 105.1 | ok | ok | ok | ok | 7e11 years |
+| `--words 8` | 67.9 | ok | ok | ok | ok | 5 years |
+| `--words 13` | 104.9 | ok | ok | ok | ok | 6e11 years |
+
+**A uniformly random 8-character password falls in under an hour.** It is exhausted a
+thousand times over inside the 90 days its policy grants it, so rotating it on that
+schedule is not a mitigation — it is a formality performed over a secret that was
+already gone. And that is the *best* case for eight characters: a human-chosen one is
+far weaker still, since it is drawn from a distribution an attacker can model rather
+than from 95^8 uniformly.
+
+Expiry also has a cost that entropy tables do not show. A person forced to produce a
+new secret every quarter mutates the old one — a trailing digit, a shifted symbol —
+and the marginal entropy of the new password given the old is a few bits, not fifty.
+NIST SP 800-63B advises against arbitrary periodic rotation for exactly this reason,
+recommending rotation on evidence of compromise instead.
+
+### Rotation without mutation
+
+This is what the date key is for. In derived mode the secret is memorised once and
+never changes; the date changes, and the phrase changes with it:
+
+```
+PASSPHRASE_SECRET=... python main.py --mode derived --label mail
+```
+
+The output rotates on the schedule set by `--rotate`, and every rotation is a full
+redraw of every slot — not a mutation of the last one. The person carries one secret;
+the system carries the churn. The date itself is public and contributes no entropy, so
+nothing is being claimed for it beyond the schedule.
+
+`tools/password_report.py` computes every number in this section, so none of it has
+to be taken on faith:
+
+```
+python tools/password_report.py
+python tools/password_report.py --expiry 30 --rate 1e10
+```
 
 ## Word lists
 
