@@ -38,7 +38,31 @@ Options:
 - `--words N` — build a phrase of exactly N words instead of letting the date pick a
   shape; any length from two words up
 - `--at ISO` — generate for another moment
+- `--lowercase` — draw content words in one case, for a system that normalizes text
+  before comparing; costs one bit per content word and reports the honest figure
 - `--quiet` — phrase only
+
+## How long a phrase should be
+
+Length is bounded by recall, not by entropy. Recall holds about seven chunks, where a
+chunk is one content word; determiners and prepositions ride along nearly free. So
+the useful setting is the longest phrase that still fits seven chunks, not the
+longest phrase you can bear to type.
+
+| `--words` | chunks | bits | strength | |
+|---|---|---|---|---|
+| 8 | 5 | 67.9 | adequate | short of diceware parity |
+| 10 | 6 | 83.5 | strong | |
+| 12 | 7 | 99.7 | strong | budget reached |
+| **13** | **7** | **104.9** | **very strong** | **budget spent, recommended** |
+| 14 | 8 | 115.2 | very strong | over budget for most readers |
+| 17 | 9 | 136.6 | excessive | the outer edge of seven plus two |
+
+`--words 13` is the setting to reach for. It is the longest phrase that still costs
+seven chunks, and the fourteenth word is where the cost starts being paid in memory
+rather than in connective tissue. Below eight words the phrase is not worth
+memorising; above seventeen nobody will.
+
 
 ## The offset day
 
@@ -92,6 +116,496 @@ in columns meant for paper:
 python tools/dice_table.py article
 python tools/dice_table.py noun --columns 6 > nouns.txt
 ```
+
+## The baseline phrases
+
+The shapes shipped here are not invented. Each one is the skeleton of a phrase that
+a person actually found memorable, contributed as a baseline to measure against. The
+phrases are the whole premise of the design, so they are written out in full rather
+than referred to by name:
+
+| shape | baseline phrase |
+|---|---|
+| signal | believe in the power of the signal of the noise |
+| aunt | your aunt planted silver maples in a corner of her garden on tuesday |
+| vessels | vessels of fortune are soft-spoken and polite |
+| fiscal | fiscal responsibility begins at youth and fades in college and returns in adulthood |
+| petty | petty still is the watchful eye of mother |
+| camels | crafty quiet camels kick carbon quickly |
+| answer | the answer key is the answer is the key |
+| hope | is a lost hope ever a lost hope if you never lost hope |
+| cayman | we are vacationing in grand cayman |
+| smoky | the great smoky mountains don't smell like marshmallows |
+
+Each was parsed into a part-of-speech structure, and that structure becomes a shape
+the generator can fill from the word lists. What the phrase is *about* is discarded —
+only its grammar survives, because meaning is what an attacker can guess and grammar
+is not.
+
+### What is measured
+
+Four numbers, computed the same way for every phrase, by `tools/shape_report.py`:
+
+- **words** — tokens in the phrase. The cost of typing it.
+- **chunks** — content words only: nouns, verbs, adjectives, adverbs. Determiners,
+  prepositions, conjunctions, copulas and pronouns are not counted. This is the cost
+  of *remembering* it.
+- **bits** — `sum(log2(list size))` over every slot that draws a word. A slot that
+  echoes an earlier one draws nothing and contributes nothing.
+- **strength** — the band the bits fall in: trivial, weak, adequate (60), strong (77),
+  very strong (100), excessive (128).
+
+### How they rank
+
+**Total bits, among the phrases that fit the chunk budget.** Nothing else. Bits are
+what an attacker faces; chunks are what the reader can hold. A phrase that overruns
+the budget is disqualified rather than discounted, and among those that fit, more
+bits is simply better.
+
+| shape | baseline | words | chunks | bits | strength |
+|---|---|---|---|---|---|
+| aunt | your aunt planted silver maples in a corner of her garden on tuesday | 13 | 7 | 98.1 | strong |
+| fiscal | fiscal responsibility begins at youth and fades in college and returns in adulthood | 13 | 8 | 96.1 | strong |
+| signal | believe in the power of the signal of the noise | 10 | 4 | 74.6 | adequate |
+| hope | is a lost hope ever a lost hope if you never lost hope | 13 | 5 | 70.8 | adequate |
+| petty | petty still is the watchful eye of mother | 8 | 5 | 65.8 | adequate |
+| camels | crafty quiet camels kick carbon quickly | 6 | 6 | 59.5 | weak |
+| vessels | vessels of fortune are soft-spoken and polite | 7 | 4 | 50.7 | weak |
+| answer | the answer key is the answer is the key | 9 | 2 | 42.2 | weak |
+
+`fiscal` is the only baseline that overruns seven chunks, and only by one.
+
+## Shapes people remember
+
+Recall is bounded at roughly seven chunks, plus or minus two, where a chunk is one
+content word. Determiners, prepositions, conjunctions and copulas are connective
+tissue: nearly free to remember, and not free at all in entropy.
+
+That makes memorability a **budget** and security a **total**. The two are not
+measured the same way. An attacker faces `2**bits` and cares nothing for how
+efficiently those bits were bought, so the question is never *which shape carries the
+most bits per chunk* — it is *which shape carries the most bits without overrunning
+the budget*.
+
+Bits per chunk is total bits divided by chunks. Compared at a fixed budget the
+divisor is constant and the rate says nothing the total does not. Compared across
+different chunk counts it rewards a shape for **not spending the budget**, which is
+backwards: the shape that leaves five of seven chunks unused is not thrifty, it is
+short of entropy it could have had for free. Ranked on the rate, `the answer key is
+the answer is the key` came first at 21.1 bits per chunk — and it is the weakest
+phrase in the table at 42.2 bits.
+
+That is why the ranking above is on total bits, filtered by the budget.
+
+### What a chunk is worth
+
+The rate does have a job, but it is a marginal one: not the average over a finished
+phrase, but the cost of the next chunk. Each shape records the phrase it grows by,
+and the rate of that phrase is what says which shape is worth extending.
+
+| shape | growth phrase | bits | chunks | per chunk |
+|---|---|---|---|---|
+| signal | preposition article noun | 21.4 | 1 | 21.4 |
+| aunt | preposition article noun | 21.4 | 1 | 21.4 |
+| petty | preposition article adjective bare_noun | 31.8 | 2 | 15.9 |
+| fiscal | conjunction verb preposition mass | 27.0 | 2 | 13.5 |
+| vessels | conjunction adjective | 13.3 | 1 | 13.3 |
+| hope | conjunction adverb verb =3 | 23.7 | 2 | 11.8 |
+| camels | adjective | 10.3 | 1 | 10.3 |
+| answer | copula article =1 | 8.2 | 0 | none |
+
+`of the ___` is the best trade in the language available here: one chunk, 21.4 bits.
+A bare adjective is the worst: one chunk, 10.3 bits, because it brings no determiner
+and no preposition with it.
+
+### Spend the budget, then decorate
+
+Grown until one more growth phrase would overrun seven chunks, the order settles:
+
+| shape | words | chunks | bits | strength |
+|---|---|---|---|---|
+| signal | 19 | 7 | 138.8 | excessive |
+| aunt | 13 | 7 | 98.1 | strong |
+| petty | 12 | 7 | 97.5 | strong |
+| fiscal | 13 | 8 | 96.1 | strong |
+| hope | 17 | 7 | 94.5 | strong |
+| vessels | 13 | 7 | 90.7 | strong |
+| camels | 7 | 7 | 69.8 | adequate |
+| answer | 9 | 2 | 42.2 | weak |
+
+`answer` is the shape that cannot spend its budget. A slot written `=3` echoes
+whatever was rendered at position 3 — it draws no word, so it carries no entropy and
+adds no chunk, and a frame of `is the ___` around it adds 8.2 bits the reader holds
+for free. But a frame that buys no chunk can never consume the budget either. Extend
+it and the bits crawl while the rate climbs to nonsense:
+
+```
+ 9 words  2 chunks  42.2 bits  weak
+15 words  2 chunks  58.5 bits  weak
+21 words  2 chunks  74.9 bits  adequate
+24 words  2 chunks  83.0 bits  strong   (41.5 bits per chunk)
+```
+
+Twenty-four words to reach what `signal` clears in nineteen, and `petty` in twelve.
+The rate doubles on the way; the phrase never stops being the weakest option. That is
+the whole case against ranking on it.
+
+The order of operations follows: **spend the seven chunks first, on the richest
+growth phrase available, and only then add repeat frames.** A repeat frame is a good
+decoration and a bad foundation — worth 8.2 bits once the budget is gone, worth
+skipping while a chunk is still unspent and a prepositional phrase would buy 21.4.
+
+Duplicates are never suppressed. Independent draws are the baseline; forbidding a
+repeat would sample without replacement and carry marginally fewer bits, not more.
+A repeated word re-inflects to its own determiner, so an echo of `moth` reads `many
+moths` where the frame is plural.
+
+Punctuation is real entropy and the poorest of the levers. A comma or nothing at five
+breaks is 5.0 bits; six marks at five breaks is 12.9. Both ask the reader to recall
+and type exact marks that most systems fold or reject, for less than two repeat
+frames that ask nothing. Capitalisation is the same trade and worse: one bit per
+word, every one riding on an exact keystroke.
+
+`tools/shape_report.py` prints all three tables, plus each baseline phrase beside a
+phrase the generator produced in its shape:
+
+```
+python tools/shape_report.py
+python tools/shape_report.py --budget 9
+```
+
+Four lists serve these shapes: 216 mass nouns, 8 conjunctions, 8 copulas and the 7
+weekdays. Mass nouns are never pluralised and never take a determiner; copulas are
+stored as lemmas and agree with their subject, including `i am`; an imperative verb
+keeps its base form.
+
+## Against a random password
+
+Printable ASCII is 95 characters, `log2(95)` = 6.5699 bits each. That is the ceiling
+for a password of a given length, reached only if every character is drawn uniformly
+at random — which is what a password manager does and what a person does not.
+
+Every phrase figure in this section and the next is the **normalized floor**: the
+entropy that survives a system which folds case before comparing. Mixed case adds one
+bit per content word on top, and is never counted here.
+
+| password | bits | strength |
+|---|---|---|
+| 8 characters, uniform | 52.6 | weak |
+| 8 characters, all four classes required | 51.4 | weak |
+| 12 characters, uniform | 78.8 | strong |
+| 16 characters, uniform | 105.1 | very strong |
+| 16 characters, all four classes required | 104.8 | very strong |
+
+A composition rule — one upper, one lower, one digit, one symbol — **removes**
+strings from the space rather than adding them, so it costs entropy rather than
+buying it: 1.13 bits at length 8, 0.29 at length 16. Small, but the sign is the point.
+The rule exists to stop people choosing `password`, and it does that by narrowing the
+space, not by widening it.
+
+### Where the phrases land
+
+| setting | bits | chunks | equivalent |
+|---|---|---|---|
+| `--words 6` | 51.7 | 4 | 7.9 random characters |
+| `--words 8` | 67.9 | 5 | 10.3 random characters |
+| `--words 10` | 83.5 | 6 | 12.7 random characters |
+| `--words 12` | 99.7 | 7 | 15.2 random characters |
+| **`--words 13`** | **104.9** | **7** | **16.0 random characters** |
+| `--words 16` | 131.5 | 9 | 20.0 random characters |
+
+`--words 13` is a 16-character uniformly random password to within a fifth of a bit,
+and it is a sentence rather than sixteen characters of line noise. That is the whole
+claim of the system, stated as a number: **the same entropy, at seven chunks of
+memory instead of sixteen unrelated symbols.**
+
+### Rotation windows
+
+A secret has exactly one non-arbitrary rotation window: the longest one it outlasts.
+Anything shorter leaves the attacker short of the space; anything longer is time the
+attacker never needed. At 10^12 guesses per second that window is `2**bits / rate`,
+and it is a property of the secret, not of the calendar:
+
+| length | bits | outlasts |
+|---|---|---|
+| 8 characters | 52.6 | 1.8 hours |
+| 9 characters | 59.1 | 7.3 days |
+| 10 characters | 65.7 | 1.9 years |
+| 11 characters | 72.3 | 180 years |
+| 12 characters | 78.8 | 17,123 years |
+
+| length | bits | chunks | outlasts |
+|---|---|---|---|
+| `--words 6` | 51.7 | 4 | 1.0 hours |
+| `--words 7` | 57.6 | 4 | 2.5 days |
+| `--words 8` | 67.9 | 5 | 9.0 years |
+| `--words 9` | 73.1 | 5 | 324 years |
+| `--words 10` | 83.5 | 6 | 420,325 years |
+
+One character is 6.57 bits, so it multiplies the window by 95. One word is worth
+between 5.2 and 10.3 bits depending on whether the slot it lands in is a content
+word or connective tissue. Either way the window moves by orders of magnitude per
+increment, which is why so few lengths sit anywhere near a policy calendar.
+
+### Where the increments land
+
+Windows chosen to bracket the transitions rather than to match a policy calendar:
+
+| secret | 1 hour | 1 day | 1 week | 30 days | 90 days | 1 year | 10 years |
+|---|---|---|---|---|---|---|---|
+| attacker reaches | 2^51.7 | 2^56.3 | 2^59.1 | 2^61.2 | 2^62.8 | 2^64.8 | 2^68.1 |
+| 8 characters | holds | gone | gone | gone | gone | gone | gone |
+| 9 characters | holds | holds | edge | gone | gone | gone | gone |
+| 10 characters | holds | holds | holds | holds | holds | holds | gone |
+| 11 characters | holds | holds | holds | holds | holds | holds | holds |
+| 12 characters | holds | holds | holds | holds | holds | holds | holds |
+| `--words 6` | edge | gone | gone | gone | gone | gone | gone |
+| `--words 7` | holds | holds | gone | gone | gone | gone | gone |
+| `--words 8` | holds | holds | holds | holds | holds | holds | edge |
+| `--words 9` | holds | holds | holds | holds | holds | holds | holds |
+| `--words 10` | holds | holds | holds | holds | holds | holds | holds |
+
+`edge` marks a verdict within half a bit of the window, too close to assert in either
+direction. Nine characters against a one-week rotation is 0.06 bits of margin; six
+words against one hour is 0.02.
+
+Reading down the columns, only four of the seven windows change anything:
+
+| window | newly exhausted |
+|---|---|
+| 1 hour | nothing — every length still holds |
+| 1 day | 8 characters, `--words 6` |
+| 1 week | `--words 7` |
+| 30 days | 9 characters |
+| 90 days | nothing |
+| 1 year | nothing |
+| 10 years | 10 characters, `--words 8` |
+
+**Nothing at all changes between 30 days and one year.** A 30-day window reaches
+2^61.2 and a one-year window reaches 2^64.8, and no length in the table falls in
+that band — there is no secret whose fate a quarterly policy decides but a monthly
+or an annual one does not. The common ninety-day rotation is a choice made inside
+an empty interval.
+
+The whole usable range of expiry is spanned by four character lengths and four word
+counts. Below eight characters or six words nothing survives any window; at eleven
+characters or nine words everything survives all of them. Between those bounds a
+single increment moves the window by two to four orders of magnitude, so a length is
+almost never near the line — it is decided several steps before the policy is
+written, or several steps after.
+
+Twelve characters and ten words are past the point where the window matters at all,
+at 17,123 and 420,325 years. For those the rotation schedule is a filing convention.
+
+### What that means for eight characters
+
+Eight uniformly random characters are exhausted in 1.8 hours. Not at the end of a
+ninety-day window — in the first two hours of it. No achievable expiry changes that,
+because the window would have to be shorter than the walk to the coffee machine. The
+composition-rule variant at 51.4 bits is worse, at 50 minutes.
+
+That is also the best case. A human-chosen eight-character password is drawn from a
+distribution an attacker can model, not from 95^8 uniformly, and is weaker again by
+a margin no table here can bound.
+
+### Rotation without mutation
+
+This is what the date key is for. In derived mode the secret is memorised once and
+never changes; the date changes, and the phrase changes with it:
+
+```
+PASSPHRASE_SECRET=... python main.py --mode derived --label mail
+```
+
+The output rotates on the schedule set by `--rotate`, and every rotation is a full
+redraw of every slot — not a mutation of the last one. The person carries one secret;
+the system carries the churn. The date itself is public and contributes no entropy, so
+nothing is being claimed for it beyond the schedule.
+
+`tools/password_report.py` computes every number in this section, so none of it has
+to be taken on faith:
+
+```
+python tools/password_report.py
+python tools/password_report.py --expiry 30 --rate 1e10
+```
+
+## Mixed case and normalizing text
+
+Content words are drawn from a list that holds both cases. A 1296-word list plus its
+1296 capitalised counterparts is 2592 entries — **exactly one more bit**, since
+doubling a list is one bit by definition. `--words 13` has seven content slots, so it
+carries 111.9 bits rather than 104.9.
+
+The capital is **drawn, not decided**. A phrase reading `our Galleries` holds a bit
+because the reader could not have predicted the capital. A rule — capitalise the
+first word, capitalise proper nouns — is predictable, applies equally to the
+attacker, and is worth nothing. There is no arrangement that is both unpredictable
+and natural: either the dice choose the case and it must be remembered, or a rule
+chooses it and it carries no entropy.
+
+The doubling stays dice-clean. 6^5 is 7776, which is three times 2592, so five dice
+map on with no reroll at all. Mass nouns go 216 to 432, still four dice and no
+reroll.
+
+| slot | entries | dice | reroll | bits |
+|---|---|---|---|---|
+| noun, verb, adjective, adverb | 2592 | 5 | 0% | 11.34 |
+| mass | 432 | 4 | 0% | 8.75 |
+
+### The sentence capital
+
+The first word of a phrase is capitalised because it begins a sentence. That capital
+is a rendering rule, not a draw, so a cased slot in first position gives up its bit
+openly: it draws one case only. A drawn capital there would be invisible — the reader
+cannot tell whether the dice chose it or the sentence did — and a bit nobody can
+observe is not a bit.
+
+In practice it costs nothing. Every structure `--words N` builds from three words up,
+and all thirteen date-picked structures, begin with a determiner, which is not a
+cased slot:
+
+```
+Their mysterious jetliner Spreads many jokes across her unkempt Units under no lapels
+Each Better rattle Accents every Supper toward many portable series around their car
+```
+
+Of the shipped shapes, `signal`, `vessels`, `fiscal`, `petty` and `camels` lead with a
+content word and so pay the bit; `aunt`, `answer` and `hope` lead with a determiner or
+copula and do not. Tests assert both cases, and that `--words` and the date-picked
+structures always fall on the free side.
+
+`a` still becomes `an` by the following letter rather than its case, and the sentence
+capital is applied after that rule, so `An Apple` and `A moth` both render correctly.
+
+### Normalizing text
+
+A receiving system that **normalizes text** — folds case before comparing — collapses
+`Mother` and `mother` back into one entry. The seven bits are gone, silently and
+without an error.
+
+The worst case is a return to the lowercase figure, never below it, so nothing is
+risked by drawing mixed case. The CLI prints both:
+
+```
+entropy    111.9 bits (very strong); 75,304,949,475,632 years at 1e12 guesses/sec
+normalised 104.9 bits (very strong) if the receiving system normalises text
+```
+
+Use `--lowercase` against a system known to normalize. It draws content words in one
+case and reports the one honest figure rather than a number the system will discard.
+
+Every claim elsewhere in this README — the comparison against random passwords, the
+rotation windows — is stated at the **normalized floor**, the entropy that survives
+case folding. Mixed case is upside, never the basis of a claim.
+
+Function words are never cased. A capitalised `The` in the middle of a phrase reads
+as an error rather than a feature, and four determiners and two prepositions would
+add six bits that make the phrase harder to trust. Weekdays are excluded too: they
+are proper nouns already, so a lowercase `friday` would be the odd variant rather
+than the marked one.
+
+### Adding words to a cased list
+
+**Never write a capitalised entry into a source list.** The source lists in
+`_nouns.py`, `_verbs.py`, `_adjectives.py`, `_adverbs.py` and `_mass.py` hold
+lowercase words only. `grammar.build_pools` applies the casing, pairing every word
+with its counterpart in the same pass.
+
+A word therefore cannot enter the pool unpaired, and the doubling is always exactly
+one bit. A hand-written pair could be forgotten, mistyped, or duplicated — each of
+which would quietly change the list size, break dice-cleanliness, and make the
+entropy figure wrong.
+
+Tests enforce all of it: every word in a cased pool has its counterpart, each cased
+pool is exactly twice its source, the gain is exactly 1.000 bit, every cased pool is
+dice-clean, and no capital appears anywhere but the first letter.
+
+## Compound proper nouns
+
+A separate list of 1296 names — countries, cities, landmarks, institutions and
+historical figures — drawn the same way as any other slot: four dice, no reroll,
+10.34 bits.
+
+```
+The Great Smoky Mountains smell like marshmallow
+The Boston Herald reports about crime
+We visit in Grand Cayman
+```
+
+### One draw, one chunk, several words
+
+A proper noun is a single semantic unit, so it costs one chunk of the recall budget
+however many words it spends. The list averages 1.84 words per entry:
+
+| words in the entry | entries |
+|---|---|
+| 1 (`Tokyo`, `Afghanistan`) | 445 |
+| 2 (`Grand Cayman`, `Marie Curie`) | 654 |
+| 3 (`the Grand Canyon`) | 164 |
+| 4 or more (`the Great Smoky Mountains`) | 33 |
+
+This is the `of the ___` trade in a different shape: more surface, same recall cost.
+It buys no extra entropy — `the Great Smoky Mountains` and `Tokyo` are both one draw
+from 1296 and worth exactly 10.34 bits. A long name is not a stronger name.
+
+A shape using a `proper` slot therefore renders longer than its slot count, which is
+why `tools/shape_report.py` counts slots rather than words. `--words N` never uses
+the slot, so its exact-length guarantee is untouched, and a test asserts it.
+
+### The determiner is part of the name
+
+`proper` is a bare slot: it takes no determiner from the article list, because a name
+that wants one carries it. 236 of the 1296 entries begin with `the`, and the article
+slot could not supply it correctly — `the Hague` needs it, `Tokyo` refuses it, and
+nothing in the spelling says which.
+
+Each entry is `(name, number)`. The number is tagged rather than read off the
+spelling, because the spelling lies in both directions: `the Great Smoky Mountains`
+takes a plural verb and `the Netherlands` takes a singular one despite looking the
+same. 34 entries are plural — mountain ranges, island groups, `the Great Lakes`.
+
+### Single case
+
+Proper nouns are capitalised by nature, so they sit out the case doubling. A
+lowercase `grand cayman` would be the odd variant rather than the marked one, which
+is the same reason weekdays are excluded. The list stays at 1296 and four dice, and
+carries no case bit.
+
+### Subject agreement, corrected
+
+Adding a slot whose number can be plural exposed a fault that had been in the
+renderer since the mass-noun list landed. The subject was whatever nominal came last,
+so a noun inside a prepositional phrase took the clause over:
+
+```
+before   Vessels of fortune is soft-spoken and polite
+after    Vessels of fortune are soft-spoken and polite
+```
+
+The rule now is that the subject of a clause is its **first** nominal. A nominal
+after a preposition is inside a phrase and a nominal after a verb is an object, so
+neither takes over; a conjunction or subordinator opens a clause that may name a new
+subject, and carries the old one forward if it does not. That last part is what keeps
+`fiscal responsibility begins at youth and fades in college` agreeing across three
+clauses with one subject.
+
+The rule lives in `grammar.py` as three named sets — `NOMINAL`, `CLOSES_SUBJECT` and
+`OPENS_CLAUSE` — under a `Clause structure` comment that works the example through
+slot by slot, immediately above the constants and referenced again from the line in
+`render` that uses them. **A new slot has to be entered in the right sets**, or its
+agreement will be wrong without failing anything, which is exactly how the mass-noun
+fault survived. A test asserts the sets do not overlap, that every noun-bearing slot
+is classified, and that the only slots left outside are the four that cannot bear on
+agreement at all.
+
+### Validating a phrase the user chose
+
+Not built. The pieces are in place for it — the pools are addressable, `structure_bits`
+prices any structure, and the cased pools make case-sensitivity explicit — so a mode
+that parses a user-supplied phrase, matches each word to a slot, and reports the bits
+it would have carried is a natural next step. Until then this generates phrases and
+does not judge them.
 
 ## Word lists
 

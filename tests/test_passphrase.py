@@ -184,32 +184,32 @@ class Grammar(unittest.TestCase):
     def test_article_agreement(self):
         pair = ("article", "noun")
         one = grammar.SINGULAR
-        self.assertEqual(grammar.render(pair, [("a", one), "apple"]), "an apple")
-        self.assertEqual(grammar.render(pair, [("a", one), "pear"]), "a pear")
-        self.assertEqual(grammar.render(pair, [("the", one), "apple"]), "the apple")
+        self.assertEqual(grammar.render(pair, [("a", one), "apple"]), "An apple")
+        self.assertEqual(grammar.render(pair, [("a", one), "pear"]), "A pear")
+        self.assertEqual(grammar.render(pair, [("the", one), "apple"]), "The apple")
 
     def test_verbs_agree_with_a_singular_subject(self):
         structure = ("article", "noun", "verb")
         words = [("the", grammar.SINGULAR), "clock", "paint"]
-        self.assertEqual(grammar.render(structure, words), "the clock paints")
+        self.assertEqual(grammar.render(structure, words), "The clock paints")
 
     def test_verbs_agree_with_a_plural_subject(self):
         structure = ("article", "noun", "verb")
         words = [("these", grammar.PLURAL), "clock", "paint"]
-        self.assertEqual(grammar.render(structure, words), "these clocks paint")
+        self.assertEqual(grammar.render(structure, words), "These clocks paint")
 
     def test_number_follows_the_nearest_determiner(self):
         structure = ("article", "noun", "verb", "article", "noun")
         words = [("these", grammar.PLURAL), "clock", "paint", ("a", grammar.SINGULAR), "box"]
-        self.assertEqual(grammar.render(structure, words), "these clocks paint a box")
+        self.assertEqual(grammar.render(structure, words), "These clocks paint a box")
 
     def test_only_verb_slots_are_conjugated(self):
         structure = ("article", "noun", "verb")
         rendered = grammar.render(structure, [("the", grammar.SINGULAR), "watch", "watch"])
-        self.assertEqual(rendered, "the watch watches")
+        self.assertEqual(rendered, "The watch watches")
 
     def test_a_trailing_article_does_not_overrun(self):
-        self.assertEqual(grammar.render(("article",), [("a", grammar.SINGULAR)]), "a")
+        self.assertEqual(grammar.render(("article",), [("a", grammar.SINGULAR)]), "A")
 
     def test_composed_words_come_from_their_slots(self):
         structure = grammar.STRUCTURES[0]
@@ -220,10 +220,12 @@ class Grammar(unittest.TestCase):
 
 
 class WordLists(unittest.TestCase):
+    """The lists as authored. Casing is applied when the pools are built, not stored."""
+
     DICE_CLEAN = ("adjective", "adverb", "noun", "verb")
 
     def setUp(self):
-        self.pools = grammar.build_pools()
+        self.pools = grammar.build_pools(mixed_case=False)
 
     def test_content_lists_are_dice_clean(self):
         for name in self.DICE_CLEAN:
@@ -246,6 +248,8 @@ class WordLists(unittest.TestCase):
 
     def test_words_are_lowercase(self):
         for name, words in self.pools.items():
+            if name == "proper":
+                continue
             for word in (w[0] if isinstance(w, tuple) else w for w in words):
                 self.assertEqual(word, word.lower(), f"{name}: {word}")
                 self.assertRegex(word, r"^[a-z]+(?:-[a-z]+)*$", f"{name}: {word}")
@@ -300,7 +304,7 @@ class Conjugation(unittest.TestCase):
         self.assertEqual(grammar.conjugate("mess up"), "messes up")
 
     def test_no_verb_in_the_list_is_phrasal(self):
-        self.assertEqual([v for v in grammar.build_pools()["verb"] if " " in v], [])
+        self.assertEqual([v for v in grammar.build_pools(mixed_case=False)["verb"] if " " in v], [])
 
     def test_every_verb_conjugates_to_a_distinct_form(self):
         pools = grammar.build_pools()
@@ -308,7 +312,7 @@ class Conjugation(unittest.TestCase):
         self.assertEqual(len(set(forms)), len(forms))
 
     def test_regular_verbs_keep_their_stem(self):
-        pools = grammar.build_pools()
+        pools = grammar.build_pools(mixed_case=False)
         for base in pools["verb"]:
             if base in grammar.IRREGULAR_VERBS:
                 continue
@@ -394,6 +398,81 @@ class DiceMode(unittest.TestCase):
             main.roll_phrase(self.structure, self.pools, io.StringIO(), io.StringIO("11\n"))
 
 
+class NewSlots(unittest.TestCase):
+    def setUp(self):
+        self.pools = grammar.build_pools(mixed_case=False)
+
+    def test_the_four_lists_are_present(self):
+        for name, size in (("mass", 6 ** 3), ("conjunction", 8), ("copula", 8), ("weekday", 7)):
+            self.assertEqual(len(self.pools[name]), size, name)
+
+    def test_mass_list_is_dice_clean(self):
+        self.assertEqual(len(self.pools["mass"]), 6 ** 3)
+
+    def test_borrowed_slots_share_their_source(self):
+        for slot, source in grammar.SLOT_SOURCE.items():
+            self.assertEqual(self.pools[slot], self.pools[source], slot)
+
+    def test_copula_agrees_with_its_subject(self):
+        self.assertEqual(grammar.inflect_copula("be", grammar.SINGULAR), "is")
+        self.assertEqual(grammar.inflect_copula("be", grammar.PLURAL), "are")
+        self.assertEqual(grammar.inflect_copula("seem", grammar.SINGULAR), "seems")
+        self.assertEqual(grammar.inflect_copula("seem", grammar.PLURAL), "seem")
+
+    def test_bare_plural_pluralises_and_governs_the_verb(self):
+        structure = ("bare_plural", "verb")
+        self.assertEqual(grammar.render(structure, ["camel", "kick"]), "Camels kick")
+
+    def test_mass_and_weekday_stay_bare_and_singular(self):
+        self.assertEqual(grammar.render(("mass", "verb"), ["carbon", "drift"]), "Carbon drifts")
+        self.assertEqual(grammar.render(("weekday", "verb"), ["tuesday", "arrive"]), "Tuesday arrives")
+
+    def test_a_mass_subject_takes_a_singular_copula(self):
+        self.assertEqual(grammar.render(("mass", "copula"), ["fortune", "be"]), "Fortune is")
+
+    def test_a_repeat_slot_echoes_an_earlier_word(self):
+        one = ("the", grammar.SINGULAR)
+        structure = ("article", "noun", "copula", "article", "=1")
+        words = [one, "key", "be", one, None]
+        self.assertEqual(grammar.render(structure, words), "The key is the key")
+
+    def test_a_repeat_slot_carries_no_bits_and_no_chunk(self):
+        plain = ("article", "noun")
+        echoed = ("article", "noun", "copula", "article", "=1")
+        self.assertEqual(grammar.chunks(plain), grammar.chunks(echoed))
+        gained = grammar.structure_bits(echoed, self.pools) - grammar.structure_bits(plain, self.pools)
+        expected = entropy.bits_for([len(self.pools["copula"]), len(self.pools["article"])])
+        self.assertAlmostEqual(gained, expected)
+
+    def test_compose_reuses_rather_than_drawing_for_a_repeat(self):
+        structure = ("noun", "=0", "=0")
+        words = grammar.compose(structure, self.pools, derive.RandomStream())
+        self.assertEqual(len(set(words)), 1)
+
+    def test_imperative_keeps_the_base_form(self):
+        self.assertEqual(grammar.render(("imperative", "preposition"), ["believe", "in"]), "Believe in")
+
+    def test_shapes_use_known_slots_and_count_chunks(self):
+        for name, structure in grammar.SHAPES.items():
+            for slot in structure:
+                if grammar.repeats(slot):
+                    continue
+                self.assertIn(slot, self.pools, f"{name}: {slot}")
+            self.assertGreater(grammar.chunks(structure), 0, name)
+            self.assertLess(grammar.chunks(structure), len(structure) + 1, name)
+
+    def test_shapes_render_to_their_own_length(self):
+        for name, structure in grammar.SHAPES.items():
+            words = grammar.compose(structure, self.pools, derive.RandomStream())
+            rendered = len(grammar.render(structure, words).split())
+            if "proper" in structure:
+                # A proper noun is one draw and one chunk, spread over one word or
+                # several: "Tokyo" and "the Great Smoky Mountains" cost the same.
+                self.assertGreaterEqual(rendered, len(structure), name)
+            else:
+                self.assertEqual(rendered, len(structure), name)
+
+
 class Pluralization(unittest.TestCase):
     def test_sibilant_endings_take_es(self):
         for base, expected in (("bus", "buses"), ("fox", "foxes"), ("watch", "watches"),
@@ -425,19 +504,19 @@ class Pluralization(unittest.TestCase):
             self.assertEqual(grammar.pluralize(base), expected)
 
     def test_every_noun_pluralizes_to_a_word(self):
-        for base in grammar.build_pools()["noun"]:
+        for base in grammar.build_pools(mixed_case=False)["noun"]:
             plural = grammar.pluralize(base)
             self.assertRegex(plural, r"^[a-z]+(?:-[a-z]+)*$", base)
 
     def test_regular_nouns_keep_their_stem(self):
-        for base in grammar.build_pools()["noun"]:
+        for base in grammar.build_pools(mixed_case=False)["noun"]:
             if base in grammar.IRREGULAR_PLURALS:
                 continue
             stem = base[:-1] if base.endswith("y") and base[-2] not in "aeiou" else base
             self.assertTrue(grammar.pluralize(base).startswith(stem), base)
 
     def test_every_irregular_is_a_noun_in_the_list(self):
-        nouns = set(grammar.build_pools()["noun"])
+        nouns = set(grammar.build_pools(mixed_case=False)["noun"])
         stray = sorted(w for w in grammar.IRREGULAR_PLURALS if w not in nouns)
         self.assertEqual(stray, [], f"irregulars with no noun: {stray}")
 
@@ -511,3 +590,610 @@ class Cli(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RecallBudget(unittest.TestCase):
+    def setUp(self):
+        self.pools = grammar.build_pools()
+
+    def test_every_shape_records_how_it_grows(self):
+        self.assertEqual(sorted(grammar.GROWTH), sorted(grammar.SHAPES))
+
+    def test_growth_phrases_use_known_slots(self):
+        for name, unit in grammar.GROWTH.items():
+            for slot in unit:
+                if grammar.repeats(slot):
+                    self.assertLess(int(slot[1:]), len(grammar.SHAPES[name]), f"{name}: {slot}")
+                else:
+                    self.assertIn(slot, self.pools, f"{name}: {slot}")
+
+    def test_growing_never_overruns_the_budget(self):
+        for budget in (4, 7, 9, 12):
+            for name in grammar.SHAPES:
+                grown = grammar.grow(name, budget)
+                spent = grammar.chunks(grown)
+                if grammar.chunks(grammar.SHAPES[name]) <= budget:
+                    self.assertLessEqual(spent, budget, f"{name} at {budget}: {spent}")
+
+    def test_growing_spends_the_budget_when_it_can(self):
+        for name, unit in grammar.GROWTH.items():
+            if not grammar.chunks(unit):
+                continue
+            headroom = grammar.RECALL_BUDGET - grammar.chunks(grammar.grow(name))
+            self.assertLess(headroom, grammar.chunks(unit), f"{name} left {headroom} unspent")
+
+    def test_a_growth_phrase_that_buys_no_chunk_cannot_grow(self):
+        self.assertIsNone(grammar.marginal_bits("answer", self.pools))
+        self.assertEqual(grammar.grow("answer"), grammar.SHAPES["answer"])
+
+    def test_marginal_bits_is_the_unit_rate(self):
+        unit = grammar.GROWTH["signal"]
+        self.assertAlmostEqual(
+            grammar.marginal_bits("signal", self.pools),
+            grammar.structure_bits(unit, self.pools) / grammar.chunks(unit),
+        )
+
+    def test_growing_adds_bits_without_adding_chunks_beyond_the_budget(self):
+        for name in grammar.SHAPES:
+            base, grown = grammar.SHAPES[name], grammar.grow(name)
+            self.assertGreaterEqual(
+                grammar.structure_bits(grown, self.pools),
+                grammar.structure_bits(base, self.pools),
+                name,
+            )
+
+    def test_a_grown_shape_still_renders(self):
+        stream = derive.RandomStream()
+        for name in grammar.SHAPES:
+            grown = grammar.grow(name)
+            phrase = grammar.render(grown, grammar.compose(grown, self.pools, stream))
+            # One slot is one draw and one chunk. A proper noun spends several words
+            # on it, so the rendered length is at least the slot count, never less.
+            self.assertGreaterEqual(len(phrase.split()), len(grown), f"{name}: {phrase}")
+            if not any(slot == "proper" for slot in grown):
+                self.assertEqual(len(phrase.split()), len(grown), f"{name}: {phrase}")
+
+
+class RepeatAgreement(unittest.TestCase):
+    def test_a_repeated_noun_takes_the_number_of_its_own_determiner(self):
+        structure = ("article", "noun", "article", "=1")
+        words = [("a", grammar.SINGULAR), "moth", ("many", grammar.PLURAL), "moth"]
+        self.assertEqual(grammar.render(structure, words), "A moth many moths")
+
+    def test_a_repeat_follows_a_chain_back_to_the_drawn_word(self):
+        structure = ("article", "noun", "=1", "=2")
+        words = [("the", grammar.SINGULAR), "kite", "kite", "kite"]
+        self.assertEqual(grammar.render(structure, words), "The kite kite kite")
+
+    def test_a_repeated_noun_can_become_singular_again(self):
+        structure = ("article", "noun", "article", "=1")
+        words = [("many", grammar.PLURAL), "moth", ("a", grammar.SINGULAR), "moth"]
+        self.assertEqual(grammar.render(structure, words), "Many moths a moth")
+
+
+class PronounAgreement(unittest.TestCase):
+    def test_third_person_singular_takes_the_inflected_verb(self):
+        for word in ("he", "she", "it"):
+            structure = ("pronoun", "verb")
+            self.assertEqual(grammar.render(structure, [word, "walk"]), f"{grammar.upper_first(word)} walks")
+
+    def test_other_pronouns_take_the_base_verb(self):
+        for word in ("i", "they", "we", "you"):
+            structure = ("pronoun", "verb")
+            self.assertEqual(grammar.render(structure, [word, "walk"]), f"{grammar.upper_first(word)} walk")
+
+    def test_the_copula_agrees_with_its_pronoun(self):
+        structure = ("pronoun", "copula")
+        self.assertEqual(grammar.render(structure, ["i", "be"]), "I am")
+        self.assertEqual(grammar.render(structure, ["she", "be"]), "She is")
+        self.assertEqual(grammar.render(structure, ["they", "be"]), "They are")
+        self.assertEqual(grammar.render(structure, ["i", "seem"]), "I seem")
+
+    def test_every_pronoun_is_covered(self):
+        for word in grammar.build_pools()["pronoun"]:
+            rendered = grammar.render(("pronoun", "copula"), [word, "be"])
+            self.assertIn(rendered.split()[1], ("am", "is", "are"), rendered)
+
+
+class Baselines(unittest.TestCase):
+    def test_every_shape_records_the_phrase_it_came_from(self):
+        self.assertEqual(sorted(grammar.BASELINES), sorted(grammar.SHAPES))
+
+    def test_baselines_are_plain_lowercase_phrases(self):
+        for name, phrase in grammar.BASELINES.items():
+            self.assertEqual(phrase, phrase.strip().lower(), name)
+            self.assertGreater(len(phrase.split()), 4, name)
+
+    def test_a_shape_is_no_longer_than_its_baseline(self):
+        for name, phrase in grammar.BASELINES.items():
+            self.assertLessEqual(len(grammar.SHAPES[name]), len(phrase.split()), name)
+
+    def test_the_readme_quotes_every_baseline(self):
+        readme = (Path(__file__).resolve().parent.parent / "README.md").read_text()
+        for name, phrase in grammar.BASELINES.items():
+            self.assertIn(phrase, readme, f"{name} is not written out in the README")
+
+
+class PasswordComparison(unittest.TestCase):
+    def test_printable_ascii_is_the_span_of_the_range(self):
+        self.assertEqual(entropy.PRINTABLE, 0x7E - 0x20 + 1)
+        self.assertEqual(sum(entropy.CHARACTER_CLASSES.values()), entropy.PRINTABLE)
+
+    def test_a_password_is_worth_its_length_times_the_alphabet(self):
+        self.assertAlmostEqual(entropy.password_bits(8), 8 * log2(95))
+        self.assertAlmostEqual(entropy.password_bits(16), 16 * log2(95))
+
+    def test_a_composition_rule_costs_entropy(self):
+        for length in (8, 12, 16, 20):
+            self.assertLess(entropy.composition_bits(length), entropy.password_bits(length),
+                            f"length {length}")
+
+    def test_a_composition_rule_costs_less_as_the_password_grows(self):
+        losses = [entropy.password_bits(n) - entropy.composition_bits(n) for n in (8, 12, 16, 20)]
+        self.assertEqual(losses, sorted(losses, reverse=True))
+
+    def test_a_single_class_admits_only_its_own_characters(self):
+        self.assertAlmostEqual(entropy.composition_bits(4, {"digits": 10}), 4 * log2(10))
+
+    def test_the_window_grows_with_time_and_with_rate(self):
+        self.assertGreater(entropy.window_bits(90, 1e12), entropy.window_bits(30, 1e12))
+        self.assertGreater(entropy.window_bits(90, 1e12), entropy.window_bits(90, 1e10))
+
+    def test_eight_random_characters_do_not_outlast_their_own_expiry(self):
+        self.assertFalse(entropy.survives(entropy.password_bits(8), 90, 1e12))
+
+    def test_a_thirteen_word_phrase_matches_sixteen_random_characters(self):
+        pools = grammar.build_pools(mixed_case=False)
+        bits = grammar.structure_bits(grammar.structure_of_length(13), pools)
+        self.assertAlmostEqual(bits, entropy.password_bits(16), delta=0.5)
+        self.assertTrue(entropy.survives(bits, 365, 1e12))
+
+    def test_a_thirteen_word_phrase_fits_the_recall_budget(self):
+        self.assertLessEqual(grammar.chunks(grammar.structure_of_length(13)),
+                             grammar.RECALL_BUDGET)
+
+
+class RotationWindows(unittest.TestCase):
+    def setUp(self):
+        self.pools = grammar.build_pools(mixed_case=False)
+
+    def phrase_bits(self, words):
+        return grammar.structure_bits(grammar.structure_of_length(words), self.pools)
+
+    def test_quadrupling_the_window_buys_two_bits(self):
+        self.assertAlmostEqual(entropy.window_bits(1826, 1e12) - entropy.window_bits(365, 1e12),
+                               log2(1826 / 365), places=6)
+
+    def test_eight_characters_fall_inside_every_window(self):
+        for days in (90, 365, 730, 1826):
+            self.assertFalse(entropy.survives(entropy.password_bits(8), days, 1e12), f"{days}d")
+            self.assertFalse(entropy.survives(entropy.composition_bits(8), days, 1e12), f"{days}d")
+
+    def test_sixteen_characters_clear_every_window(self):
+        for days in (90, 365, 730, 1826):
+            self.assertTrue(entropy.survives(entropy.password_bits(16), days, 1e12), f"{days}d")
+            self.assertTrue(entropy.survives(entropy.composition_bits(16), days, 1e12), f"{days}d")
+
+    def test_an_eight_word_phrase_clears_five_years_and_not_ten(self):
+        bits = self.phrase_bits(8)
+        self.assertTrue(entropy.survives(bits, 1826, 1e12))
+        self.assertFalse(entropy.survives(bits, 3652, 1e12))
+
+    def test_ten_and_thirteen_word_phrases_clear_every_window(self):
+        for words in (10, 13):
+            for days in (90, 365, 730, 1826):
+                self.assertTrue(entropy.survives(self.phrase_bits(words), days, 1e12),
+                                f"--words {words} at {days}d")
+
+class RotationThresholds(unittest.TestCase):
+    """The window a secret outlasts is derived from its bits, never chosen.
+
+    Measured against the normalised floor, the entropy that survives a system
+    which folds case before comparing.
+    """
+
+    def setUp(self):
+        self.pools = grammar.build_pools(mixed_case=False)
+
+    def phrase_bits(self, words):
+        return grammar.structure_bits(grammar.structure_of_length(words), self.pools)
+
+    def test_outlasts_inverts_window_bits(self):
+        for bits in (52.6, 67.9, 104.9):
+            days = entropy.outlasts(bits, 1e12) / (60 * 60 * 24)
+            self.assertAlmostEqual(entropy.window_bits(days, 1e12), bits, places=6)
+
+    def test_a_secret_holds_just_inside_its_own_window_and_not_outside(self):
+        for bits in (52.6, 59.1, 67.9):
+            days = entropy.outlasts(bits, 1e12) / (60 * 60 * 24)
+            self.assertTrue(entropy.survives(bits, days * 0.99, 1e12), bits)
+            self.assertFalse(entropy.survives(bits, days * 1.01, 1e12), bits)
+
+    def test_one_character_multiplies_the_window_by_the_alphabet(self):
+        for length in (8, 9, 10, 11):
+            wider = entropy.outlasts(entropy.password_bits(length + 1), 1e12)
+            self.assertAlmostEqual(wider / entropy.outlasts(entropy.password_bits(length), 1e12),
+                                   entropy.PRINTABLE, places=6)
+
+    def lengths(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
+        import password_report
+        rows = [entropy.password_bits(n) for n in password_report.CHARACTERS]
+        return rows + [self.phrase_bits(n) for n in password_report.PHRASES], password_report
+
+    def test_the_documented_windows_span_every_transition(self):
+        rows, report = self.lengths()
+        first, last = report.WINDOWS[0][0], report.WINDOWS[-1][0]
+        for bits in rows:
+            days = entropy.outlasts(bits, 1e12) / (60 * 60 * 24)
+            self.assertTrue(first < days or days < last,
+                            f"{bits:.1f} bits turns over outside the documented span")
+
+    def test_nothing_turns_over_between_thirty_days_and_a_year(self):
+        rows, _ = self.lengths()
+        floor, ceiling = entropy.window_bits(30, 1e12), entropy.window_bits(365, 1e12)
+        stranded = [b for b in rows if floor < b < ceiling]
+        self.assertEqual(stranded, [], f"a length does turn over in the band: {stranded}")
+
+    def test_the_windows_that_do_turn_a_length_over(self):
+        _, report = self.lengths()
+        turning = []
+        previous = None
+        for days, label in report.WINDOWS:
+            rows, _ = self.lengths()
+            if previous is not None and any(entropy.survives(b, previous, 1e12)
+                                            and not entropy.survives(b, days, 1e12) for b in rows):
+                turning.append(label)
+            previous = days
+        self.assertEqual(turning, ["1 day", "1 week", "30 days", "10 years"])
+
+    def test_a_ninety_day_policy_separates_one_step_in_each_column(self):
+        self.assertFalse(entropy.survives(entropy.password_bits(9), 90, 1e12))
+        self.assertTrue(entropy.survives(entropy.password_bits(10), 90, 1e12))
+        self.assertFalse(entropy.survives(self.phrase_bits(7), 90, 1e12))
+        self.assertTrue(entropy.survives(self.phrase_bits(8), 90, 1e12))
+
+    def test_eight_characters_are_gone_within_hours(self):
+        seconds = entropy.outlasts(entropy.password_bits(8), 1e12)
+        self.assertLess(seconds, 2 * 60 * 60)
+        self.assertLess(entropy.outlasts(entropy.composition_bits(8), 1e12), seconds)
+
+    def test_describe_keeps_a_decimal_below_ten_units(self):
+        self.assertEqual(entropy.describe(60 * 60 * 1.8), "1.8 hours")
+        self.assertEqual(entropy.describe(60 * 60 * 24 * 7.3), "7.3 days")
+
+
+class MixedCase(unittest.TestCase):
+    """Every cased word enters the pool with its counterpart, or the bit is not there."""
+
+    def setUp(self):
+        self.lower = grammar.build_pools(mixed_case=False)
+        self.mixed = grammar.build_pools()
+
+    def test_every_word_in_a_cased_pool_has_its_counterpart(self):
+        for slot in grammar.CASED:
+            pool = set(self.mixed[slot])
+            for word in pool:
+                counterpart = (grammar.lower_first(word) if grammar.is_capitalized(word)
+                               else grammar.upper_first(word))
+                self.assertIn(counterpart, pool, f"{slot}: {word} has no counterpart")
+
+    def test_a_cased_pool_is_exactly_twice_its_source(self):
+        for slot in grammar.CASED:
+            self.assertEqual(len(self.mixed[slot]), 2 * len(self.lower[slot]), slot)
+
+    def test_doubling_is_exactly_one_bit(self):
+        for slot in grammar.CASED:
+            gain = entropy.bits_for([len(self.mixed[slot])]) - entropy.bits_for([len(self.lower[slot])])
+            self.assertAlmostEqual(gain, 1.0, places=9, msg=slot)
+
+    def test_cased_pools_stay_dice_clean(self):
+        for slot in grammar.CASED:
+            size = len(self.mixed[slot])
+            count, span, accepted = dice.reach(size)
+            self.assertEqual(accepted, span, f"{slot}: {size} entries reroll {span - accepted}/{span}")
+
+    def test_a_capital_never_appears_inside_a_word(self):
+        for slot in grammar.CASED:
+            for word in self.mixed[slot]:
+                self.assertEqual(grammar.lower_first(word), word.lower(), f"{slot}: {word}")
+
+    def test_function_words_and_weekdays_are_never_cased(self):
+        for slot in self.mixed:
+            if slot in grammar.CASED:
+                continue
+            self.assertEqual(self.mixed[slot], self.lower[slot], slot)
+
+    def test_weekdays_are_excluded_on_purpose(self):
+        self.assertNotIn("weekday", grammar.CASED)
+
+    def test_inflection_preserves_a_capital(self):
+        self.assertEqual(grammar.pluralize("Child"), "Children")
+        self.assertEqual(grammar.pluralize("Baby"), "Babies")
+        self.assertEqual(grammar.pluralize("X-ray"), "X-rays")
+        self.assertEqual(grammar.conjugate("Have"), "Has")
+        self.assertEqual(grammar.conjugate("Carry"), "Carries")
+        self.assertEqual(grammar.conjugate("Mess up"), "Messes up")
+
+    def test_an_is_chosen_by_the_letter_not_by_the_case(self):
+        singular = ("a", grammar.SINGULAR)
+        self.assertEqual(grammar.render(("article", "noun"), [singular, "Apple"]), "An Apple")
+        self.assertEqual(grammar.render(("article", "noun"), [singular, "apple"]), "An apple")
+        self.assertEqual(grammar.render(("article", "noun"), [singular, "Moth"]), "A Moth")
+
+    def test_normalising_text_costs_one_bit_per_content_word(self):
+        structure = grammar.structure_of_length(13)
+        mixed = grammar.structure_bits(structure, self.mixed)
+        folded = grammar.structure_bits(structure, self.lower)
+        self.assertAlmostEqual(mixed - folded, grammar.chunks(structure), places=9)
+
+    def test_normalising_text_cannot_cost_more_than_it_added(self):
+        """The worst case is the lowercase figure, never worse than it."""
+        for words in range(2, 25):
+            structure = grammar.structure_of_length(words)
+            folded = grammar.structure_bits(structure, self.lower)
+            mixed = grammar.structure_bits(structure, self.mixed)
+            self.assertGreaterEqual(mixed, folded, words)
+
+    def test_a_phrase_renders_the_same_length_either_way(self):
+        stream = derive.RandomStream()
+        structure = grammar.structure_of_length(13)
+        for pools in (self.lower, self.mixed):
+            phrase = grammar.render(structure, grammar.compose(structure, pools, stream))
+            self.assertEqual(len(phrase.split()), len(structure))
+
+    def test_the_cli_reports_both_figures(self):
+        errors = io.StringIO()
+        stdout, stderr = sys.stdout, sys.stderr
+        sys.stdout, sys.stderr = io.StringIO(), errors
+        try:
+            main.main(["--words", "13"])
+        finally:
+            sys.stdout, sys.stderr = stdout, stderr
+        self.assertIn("normalised", errors.getvalue())
+
+    def test_lowercase_flag_suppresses_the_second_figure(self):
+        errors = io.StringIO()
+        stdout, stderr = sys.stdout, sys.stderr
+        sys.stdout, sys.stderr = io.StringIO(), errors
+        try:
+            main.main(["--words", "13", "--lowercase"])
+        finally:
+            sys.stdout, sys.stderr = stdout, stderr
+        self.assertNotIn("normalised", errors.getvalue())
+
+
+class SentenceCase(unittest.TestCase):
+    """The first word is capitalised because it starts a sentence, not because it was drawn."""
+
+    def setUp(self):
+        self.pools = grammar.build_pools()
+        self.lower = grammar.build_pools(mixed_case=False)
+
+    def test_a_phrase_starts_with_a_capital(self):
+        stream = derive.RandomStream()
+        for words in range(2, 25):
+            structure = grammar.structure_of_length(words)
+            phrase = grammar.render(structure, grammar.compose(structure, self.pools, stream))
+            self.assertTrue(phrase[:1].isupper(), phrase)
+
+    def test_every_shipped_shape_starts_with_a_capital(self):
+        stream = derive.RandomStream()
+        for name, structure in grammar.SHAPES.items():
+            phrase = grammar.render(structure, grammar.compose(structure, self.pools, stream))
+            self.assertTrue(phrase[:1].isupper(), f"{name}: {phrase}")
+
+    def test_a_sentence_initial_content_slot_draws_one_case(self):
+        for slot in grammar.CASED:
+            pool = grammar.initial_pool(slot, self.pools[slot])
+            self.assertEqual(len(pool), len(self.lower[slot]), slot)
+            self.assertFalse(any(grammar.is_capitalized(word) for word in pool), slot)
+
+    def test_a_sentence_initial_function_slot_is_untouched(self):
+        for slot in ("article", "preposition", "copula", "pronoun", "weekday"):
+            self.assertEqual(grammar.initial_pool(slot, self.pools[slot]), self.pools[slot], slot)
+
+    def test_the_capital_costs_nothing_where_a_determiner_leads(self):
+        for words in range(3, 25):
+            structure = grammar.structure_of_length(words)
+            if structure[0] in grammar.CASED:
+                continue
+            naive = entropy.bits_for([len(self.pools[s]) for s in structure if not grammar.repeats(s)])
+            self.assertAlmostEqual(grammar.structure_bits(structure, self.pools), naive, places=9,
+                                   msg=f"--words {words}")
+
+    def test_the_capital_costs_exactly_one_bit_where_a_content_word_leads(self):
+        for name, structure in grammar.SHAPES.items():
+            if structure[0] not in grammar.CASED:
+                continue
+            naive = entropy.bits_for([len(self.pools[s]) for s in structure if not grammar.repeats(s)])
+            self.assertAlmostEqual(grammar.structure_bits(structure, self.pools), naive - 1,
+                                   places=9, msg=name)
+
+    def test_every_structure_the_cli_builds_leads_with_a_function_word(self):
+        for structure in grammar.STRUCTURES:
+            self.assertNotIn(structure[0], grammar.CASED, "-".join(structure))
+
+    def test_a_drawn_word_is_never_capitalised_in_first_position(self):
+        stream = derive.RandomStream()
+        structure = ("bare_plural", "verb")
+        for _ in range(200):
+            words = grammar.compose(structure, self.pools, stream)
+            self.assertFalse(grammar.is_capitalized(words[0]), words)
+
+    def test_an_survives_the_sentence_capital(self):
+        singular = ("a", grammar.SINGULAR)
+        self.assertEqual(grammar.render(("article", "noun"), [singular, "apple"]), "An apple")
+        self.assertEqual(grammar.render(("article", "noun"), [singular, "Apple"]), "An Apple")
+        self.assertEqual(grammar.render(("article", "noun"), [singular, "moth"]), "A moth")
+
+    def test_dice_mode_rolls_the_same_pool_the_sampler_draws_from(self):
+        structure = ("bare_plural", "verb")
+        pool = grammar.pool_for(structure, 0, self.pools)
+        rolls = io.StringIO("1" * dice.dice_needed(len(pool)) + "\n"
+                            + "1" * dice.dice_needed(len(self.pools["verb"])) + "\n")
+        words = main.roll_phrase(structure, self.pools, io.StringIO(), rolls)
+        self.assertEqual(words[0], pool[0])
+        self.assertFalse(grammar.is_capitalized(words[0]))
+
+
+class ProperNouns(unittest.TestCase):
+    """One draw, one chunk, however many words the name happens to take."""
+
+    def setUp(self):
+        self.pools = grammar.build_pools()
+        self.proper = self.pools["proper"]
+
+    def test_the_list_is_dice_clean(self):
+        count, span, accepted = dice.reach(len(self.proper))
+        self.assertEqual(len(self.proper), 6 ** 4)
+        self.assertEqual(accepted, span)
+        self.assertEqual(count, 4)
+
+    def test_every_entry_is_a_name_and_a_number(self):
+        for entry in self.proper:
+            self.assertIsInstance(entry, tuple, entry)
+            name, number = entry
+            self.assertIn(number, (grammar.SINGULAR, grammar.PLURAL), name)
+
+    def test_every_name_is_capitalised_after_any_determiner(self):
+        for name, _ in self.proper:
+            head = name[4:] if name.startswith("the ") else name
+            self.assertTrue(head[:1].isupper(), name)
+
+    def test_a_determiner_is_part_of_the_name(self):
+        """The slot is bare, so a name that wants "the" carries it in the entry."""
+        self.assertIn(("the Great Smoky Mountains", grammar.PLURAL), self.proper)
+        self.assertIn(("the Boston Herald", grammar.SINGULAR), self.proper)
+        self.assertIn(("Grand Cayman", grammar.SINGULAR), self.proper)
+        leading = [name for name, _ in self.proper if name.startswith("the ")]
+        self.assertGreater(len(leading), 100)
+        for name in leading:
+            self.assertTrue(name[4:5].isupper(), name)
+
+    def test_a_plural_name_is_tagged_plural(self):
+        tags = dict(self.proper)
+        for name in ("the Alps", "the Andes", "the Great Lakes", "the Himalayas", "the Rockies"):
+            self.assertEqual(tags[name], grammar.PLURAL, name)
+        for name in ("the Netherlands", "the Philippines", "the Bahamas"):
+            self.assertEqual(tags[name], grammar.SINGULAR, f"{name} takes a singular verb")
+
+    def test_names_are_unique(self):
+        names = [name for name, _ in self.proper]
+        self.assertEqual(len(set(names)), len(names))
+
+    def test_no_name_carries_punctuation_a_user_must_type(self):
+        for name, _ in self.proper:
+            self.assertRegex(name, r"^(the )?[A-Za-z][A-Za-z-]*( [A-Za-z-]+)*$", name)
+
+    def test_the_slot_is_bare_chunked_and_uncased(self):
+        self.assertIn("proper", grammar.BARE)
+        self.assertIn("proper", grammar.CHUNKED)
+        self.assertNotIn("proper", grammar.CASED)
+
+    def test_the_list_carries_no_case_bit(self):
+        self.assertEqual(grammar.build_pools(mixed_case=False)["proper"], self.proper)
+
+    def test_the_tagged_number_governs_the_verb(self):
+        plural = ("the Great Smoky Mountains", grammar.PLURAL)
+        singular = ("the Boston Herald", grammar.SINGULAR)
+        structure = ("proper", "verb")
+        self.assertEqual(grammar.render(structure, [plural, "smell"]),
+                         "The Great Smoky Mountains smell")
+        self.assertEqual(grammar.render(structure, [singular, "report"]),
+                         "The Boston Herald reports")
+
+    def test_a_proper_object_does_not_take_over_the_subject(self):
+        structure = ("bare_plural", "verb", "preposition", "proper", "conjunction", "verb")
+        words = ["camel", "walk", "through", ("the Alps", grammar.PLURAL), "and", "rest"]
+        self.assertEqual(grammar.render(structure, words),
+                         "Camels walk through the Alps and rest")
+        words = ["camel", "walk", "through", ("Tokyo", grammar.SINGULAR), "and", "rest"]
+        self.assertEqual(grammar.render(structure, words),
+                         "Camels walk through Tokyo and rest")
+
+    def test_the_shapes_reach_the_phrases_they_were_drawn_from(self):
+        self.assertEqual(
+            grammar.render(grammar.SHAPES["smoky"],
+                           [("the Great Smoky Mountains", grammar.PLURAL), "smell", "like",
+                            "marshmallow"]),
+            "The Great Smoky Mountains smell like marshmallow")
+        self.assertEqual(
+            grammar.render(grammar.SHAPES["cayman"],
+                           ["we", "visit", "in", ("Grand Cayman", grammar.SINGULAR)]),
+            "We visit in Grand Cayman")
+
+    def test_a_proper_slot_is_one_chunk_however_many_words(self):
+        self.assertEqual(grammar.chunks(("proper",)), 1)
+        self.assertEqual(grammar.chunks(grammar.SHAPES["cayman"]), 2)
+
+    def test_words_keeps_its_exact_length_guarantee(self):
+        stream = derive.RandomStream()
+        for words in range(2, 25):
+            structure = grammar.structure_of_length(words)
+            self.assertNotIn("proper", structure, f"--words {words}")
+            phrase = grammar.render(structure, grammar.compose(structure, self.pools, stream))
+            self.assertEqual(len(phrase.split()), words)
+
+
+class SubjectAgreement(unittest.TestCase):
+    """The subject is the first nominal of a clause, not the most recent one."""
+
+    def test_a_nominal_inside_a_prepositional_phrase_is_not_the_subject(self):
+        structure = grammar.SHAPES["vessels"]
+        words = ["vessel", "of", "fortune", "be", "soft-spoken", "and", "polite"]
+        self.assertEqual(grammar.render(structure, words),
+                         "Vessels of fortune are soft-spoken and polite")
+
+    def test_a_nominal_after_a_verb_is_not_the_subject(self):
+        structure = ("bare_plural", "verb", "mass", "conjunction", "verb")
+        words = ["camel", "kick", "carbon", "and", "rest"]
+        self.assertEqual(grammar.render(structure, words), "Camels kick carbon and rest")
+
+    def test_a_new_clause_may_name_a_new_subject(self):
+        structure = ("bare_plural", "verb", "subordinator", "article", "noun", "verb")
+        words = ["camel", "rest", "while", ("the", grammar.SINGULAR), "clock", "tick"]
+        self.assertEqual(grammar.render(structure, words), "Camels rest while the clock ticks")
+
+    def test_a_clause_without_a_new_subject_carries_the_old_one(self):
+        structure = grammar.SHAPES["fiscal"]
+        words = ["fiscal", "responsibility", "begin", "at", "youth", "and", "fade", "in",
+                 "college", "and", "return", "in", "adulthood"]
+        self.assertEqual(
+            grammar.render(structure, words),
+            "Fiscal responsibility begins at youth and fades in college and returns in adulthood")
+
+    def test_every_baseline_shape_renders_its_own_baseline_agreement(self):
+        structure = grammar.SHAPES["aunt"]
+        words = [("your", grammar.SINGULAR), "aunt", "plant", "silver", "maple", "in",
+                 ("a", grammar.SINGULAR), "corner", "of", ("her", grammar.SINGULAR), "garden",
+                 "on", "tuesday"]
+        self.assertEqual(grammar.render(structure, words),
+                         "Your aunt plants silver maples in a corner of her garden on tuesday")
+
+
+class ClauseSets(unittest.TestCase):
+    """The three sets in grammar are the whole subject rule. A slot must be in the
+    right ones, and a new slot that is in none of them is almost certainly a bug."""
+
+    def test_the_sets_do_not_overlap(self):
+        self.assertEqual(set(grammar.NOMINAL) & set(grammar.CLOSES_SUBJECT), set())
+        self.assertEqual(set(grammar.NOMINAL) & set(grammar.OPENS_CLAUSE), set())
+        self.assertEqual(set(grammar.CLOSES_SUBJECT) & set(grammar.OPENS_CLAUSE), set())
+
+    def test_every_bare_or_determined_noun_slot_can_be_a_subject(self):
+        for slot in ("noun", "bare_plural", "proper", "mass", "weekday", "bare_noun"):
+            self.assertIn(slot, grammar.NOMINAL, slot)
+
+    def test_a_slot_that_governs_agreement_is_classified(self):
+        classified = set(grammar.NOMINAL) | set(grammar.CLOSES_SUBJECT) | set(grammar.OPENS_CLAUSE)
+        unclassified = {slot for structure in grammar.SHAPES.values() for slot in structure
+                        if not grammar.repeats(slot)} - classified
+        # Only slots that cannot bear on agreement may sit outside the three sets.
+        self.assertEqual(unclassified, {"article", "adjective", "adverb", "copula"})
+
+    def test_the_rule_is_documented_where_it_is_implemented(self):
+        source = (Path(__file__).resolve().parent.parent / "grammar.py").read_text()
+        self.assertIn("Clause structure", source)
+        self.assertIn("vessels of fortune are soft-spoken", source)
+        self.assertIn('open_subject = True  # see "Clause structure" above', source)

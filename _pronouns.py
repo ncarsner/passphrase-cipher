@@ -1,0 +1,3 @@
+pronoun = [
+    "he", "i", "it", "she", "they", "we", "you"
+]
