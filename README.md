@@ -72,22 +72,24 @@ rather than in connective tissue. Below eight words the phrase is not worth
 memorising; above seventeen nobody will.
 
 
-## The offset day
+## Rotation
 
-The date that goes into the key is not always today. The hour of use decides which
-day qualifies:
+`--rotate day` gives one phrase per day; `--rotate hour` gives one per hour. The date
+key names the day it was made, and nothing else moves it.
 
-| hour mod 3 | day used |
-|---|---|
-| 0 | today |
-| 1 | tomorrow |
-| 2 | yesterday |
+That is a change. The date used to be shifted a day either way by the hour — `hour %
+3` selected today, tomorrow or yesterday — so `--rotate day` produced **three**
+phrases a day, and a phrase regenerated an hour later was a different phrase. The
+shift carried no entropy, since the hour is as public as the date, and it served a
+mnemonic scheme that no longer exists.
 
-So the key rotates every hour through three dates rather than changing once at
-midnight, and the day a phrase was made is not the day it names. This costs nothing
-and buys nothing in entropy — the hour is as public as the date — but it is what
-gives the key its rhythm, and it is reproducible by anyone who knows the scheme and
-the hour.
+`derive.context_string` carries a version, now `2`, which records the break. Every
+phrase derived under version 1 is unreachable from here. That is a marker, not a way
+back across it: reproducing an old phrase would need the old key logic, which is
+gone.
+
+Rotation is what the date is for, and the only thing it is for. It carries no entropy
+in any mode — see the next section — and only derived mode consults it at all.
 
 ## Where the entropy comes from
 
@@ -695,7 +697,6 @@ Recorded as issues rather than left in the margins:
 | [#16](https://github.com/ncarsner/passphrase-cipher/issues/16) | A plural determiner can precede a slot that cannot be plural |
 | [#17](https://github.com/ncarsner/passphrase-cipher/issues/17) | Record where the word lists came from |
 | [#18](https://github.com/ncarsner/passphrase-cipher/issues/18) | Mixed case at 50/50 is visual noise, not distinctiveness |
-| [#21](https://github.com/ncarsner/passphrase-cipher/issues/21) | Does the offset day still earn its place? |
 
 Three baselines cannot be reproduced at all, and not for want of grammar. `hope`
 turns on a part-of-speech pun, `camels` on alliteration, `aunt` on narrative. All

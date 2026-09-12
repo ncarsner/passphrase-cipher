@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime
 
 value_map = {
     0: "zero",
@@ -52,29 +52,22 @@ def get_hour(when=None):
     return hour
 
 
-def get_offset(when=None):
-    hour = (when or datetime.now()).hour
-    remainder = hour % 3
-    if remainder == 0:
-        return 0
-    if remainder == 1:
-        return 1
-    return -1
-
-
-def get_offset_date(when=None):
-    when = when or datetime.now()
-    return when + timedelta(days=get_offset(when))
-
-
 def join_date_parts(*args):
     return " ".join(map(str, args))
 
 
 def date_key(when=None, granularity="day"):
+    """The key for a moment, at the granularity asked for and no finer.
+
+    The date used to be shifted a day either way by the hour -- hour % 3 chose
+    today, tomorrow or yesterday -- which meant "day" granularity produced three
+    keys a day, and a phrase regenerated an hour later was a different phrase.
+    The shift carried no entropy, since the hour is as public as the date, and it
+    served a mnemonic scheme that no longer exists. It is gone.
+    """
     if granularity not in GRANULARITIES:
         raise ValueError(f"unknown granularity: {granularity}")
-    moment = get_offset_date(when)
+    moment = when or datetime.now()
     parts = [
         moment.strftime("%A").lower(),
         moment.strftime("%B").lower(),

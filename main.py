@@ -133,8 +133,6 @@ def main(argv=None):
         if key is not None:
             # Only derived mode consults the date; for the others it would be noise.
             print(f"date key   {key}", file=sys.stderr)
-            print(f"offset     {functions.get_offset(when):+d} days, from hour "
-                  f"{when.hour} mod 3", file=sys.stderr)
         print(f"structure  {'-'.join(structure)}", file=sys.stderr)
         if chosen:
             print(f"           1 of {len(grammar.eligible_structures(pools, args.bits))} "
