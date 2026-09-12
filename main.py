@@ -55,29 +55,39 @@ def read_secret():
     return getpass("master secret: ")
 
 
+def roll_choice(label, options, prompts, source):
+    """Prompt for one roll and return the option it lands on, rerolling the tail."""
+    count, span, accepted = dice.reach(len(options))
+    while True:
+        print(f"{label}: roll {count} dice > ", end="", file=prompts, flush=True)
+        line = source.readline()
+        if not line:
+            raise SystemExit("\nno more rolls on stdin")
+        try:
+            roll = dice.parse_roll(line, count)
+        except ValueError as complaint:
+            print(f"  {complaint}", file=prompts)
+            continue
+        index = dice.word_index(roll, len(options))
+        if index is None:
+            print(f"  outside the first {accepted} of {span} outcomes, roll again", file=prompts)
+            continue
+        return options[index]
+
+
+def roll_structure(pools, target_bits, prompts=None, source=None):
+    """The shape comes off the table too, not off the clock."""
+    candidates = grammar.eligible_structures(pools, target_bits)
+    return roll_choice("structure", candidates, prompts or sys.stderr, source or sys.stdin)
+
+
 def roll_phrase(structure, pools, prompts=None, source=None):
     prompts = prompts or sys.stderr
     source = source or sys.stdin
     words = []
     for index, slot in enumerate(structure):
         pool = grammar.pool_for(structure, index, pools)
-        count, span, accepted = dice.reach(len(pool))
-        while True:
-            print(f"{slot}: roll {count} dice > ", end="", file=prompts, flush=True)
-            line = source.readline()
-            if not line:
-                raise SystemExit("\nno more rolls on stdin")
-            try:
-                roll = dice.parse_roll(line, count)
-            except ValueError as complaint:
-                print(f"  {complaint}", file=prompts)
-                continue
-            index = dice.word_index(roll, len(pool))
-            if index is None:
-                print(f"  outside the first {accepted} of {span} outcomes, roll again", file=prompts)
-                continue
-            words.append(pool[index])
-            break
+        words.append(roll_choice(slot, pool, prompts, source))
     return words
 
 
@@ -91,32 +101,44 @@ def main(argv=None):
     when = datetime.fromisoformat(args.at) if args.at else datetime.now()
 
     pools = grammar.build_pools(mixed_case=not args.lowercase)
-    key = functions.date_key(when, args.rotate)
-    if args.words:
-        structure = grammar.structure_of_length(args.words)
-    else:
-        structure = grammar.structure_for(key, pools, args.bits)
-    bits = grammar.structure_bits(structure, pools)
+    key = functions.date_key(when, args.rotate) if args.mode == "derived" else None
+
+    # The structure is drawn, not derived from the date. Only --words fixes it, and
+    # a fixed shape is worth nothing extra because the reader chose it.
+    chosen = 0.0 if args.words else grammar.selection_bits(pools, args.bits)
 
     if args.mode == "derived":
-        secret = read_secret()
-        context = derive.context_string(key, args.label)
-        phrases = [generate(structure, pools, derive.KeyStream(secret, context))]
+        stream = derive.KeyStream(read_secret(), derive.context_string(key, args.label))
+        structure = (grammar.structure_of_length(args.words) if args.words
+                     else grammar.choose_structure(stream, pools, args.bits))
+        phrases = [generate(structure, pools, stream)]
     elif args.mode == "dice":
+        structure = (grammar.structure_of_length(args.words) if args.words
+                     else roll_structure(pools, args.bits))
         phrases = [grammar.render(structure, roll_phrase(structure, pools))]
     else:
         stream = derive.RandomStream()
+        structure = (grammar.structure_of_length(args.words) if args.words
+                     else grammar.choose_structure(stream, pools, args.bits))
         phrases = [generate(structure, pools, stream) for _ in range(max(1, args.count))]
+
+    bits = grammar.structure_bits(structure, pools) + chosen
 
     for phrase in phrases:
         print(phrase)
 
     if not args.quiet:
         span = entropy.describe(entropy.guesses_at(bits, GUESS_RATE))
-        print(f"\ndate key   {key}", file=sys.stderr)
-        print(f"offset     {functions.get_offset(when):+d} days, from hour "
-              f"{when.hour} mod 3", file=sys.stderr)
+        print("", file=sys.stderr)
+        if key is not None:
+            # Only derived mode consults the date; for the others it would be noise.
+            print(f"date key   {key}", file=sys.stderr)
+            print(f"offset     {functions.get_offset(when):+d} days, from hour "
+                  f"{when.hour} mod 3", file=sys.stderr)
         print(f"structure  {'-'.join(structure)}", file=sys.stderr)
+        if chosen:
+            print(f"           1 of {len(grammar.eligible_structures(pools, args.bits))} "
+                  f"eligible, drawn in secret, worth {chosen:.2f} bits", file=sys.stderr)
         print(
             f"entropy    {bits:.1f} bits ({entropy.strength(bits)}); "
             f"{span} at 1e12 guesses/sec",
@@ -124,8 +146,8 @@ def main(argv=None):
         )
         if not args.lowercase:
             folded = grammar.structure_bits(structure, grammar.build_pools(mixed_case=False))
-            print(f"normalised {folded:.1f} bits ({entropy.strength(folded)}) if the receiving "
-                  f"system normalises text before comparing", file=sys.stderr)
+            print(f"normalised {folded + chosen:.1f} bits ({entropy.strength(folded + chosen)}) "
+                  f"if the receiving system normalises text before comparing", file=sys.stderr)
 
 
 if __name__ == "__main__":

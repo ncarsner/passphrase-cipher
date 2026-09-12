@@ -27,8 +27,16 @@ secret is prompted for.
 python main.py --mode dice
 ```
 
-Dice mode reads physical rolls from stdin, prompting for each slot. Nothing is
-generated: the words come from the dice on the table.
+Dice mode reads physical rolls from stdin, prompting for the structure and then for
+each slot. Nothing is generated and nothing is read off the clock: the shape and the
+words both come from the dice on the table.
+
+```
+structure: roll 2 dice > 11
+article: roll 2 dice > 11
+adjective: roll 5 dice > 11111
+...
+```
 
 Options:
 
@@ -84,8 +92,31 @@ the hour.
 ## Where the entropy comes from
 
 The date is public. Anything derived from it is known to an attacker, so it carries
-no entropy and is not counted: it selects which sentence structure is used, nothing
-more. Every word is then drawn uniformly from its list by rejection sampling over
+no entropy and is not counted. It is used in one place only: as rotation input to the
+key in derived mode, so that one memorised secret yields a different phrase each
+period. Random and dice mode do not consult it at all.
+
+The sentence structure used to be derived from the date, which made it public too —
+an attacker knew which slots were in play and searched only those. It is now drawn
+like any other slot, from the same source as the words:
+
+| | floor at `--bits 77.5` |
+|---|---|
+| structure derived from the date | 78.1 bits |
+| structure drawn in secret | **81.4 bits** |
+
+`log2(10)` = 3.32 bits for ten eligible structures, at no cost to the reader — a
+phrase is regenerated from the secret or read off the page, never recalled by its
+shape. The CLI reports the count so the figure is visible:
+
+```
+structure  article-noun-verb-preposition-article-adjective-noun-preposition-article-noun
+           1 of 10 eligible, drawn in secret, worth 3.32 bits
+```
+
+`--words N` fixes the shape, so there is no choice to draw and no bits to add.
+
+Every word is then drawn uniformly from its list by rejection sampling over
 `secrets` (random mode) or an HMAC-SHA256 stream keyed by the secret (derived mode).
 Entropy is the sum of `log2(list size)` across the slots. The date-picked structures
 run from 72.9 to 106.7 bits, or 67.9 to 99.7 at the normalized floor, and `--words`
@@ -664,6 +695,7 @@ Recorded as issues rather than left in the margins:
 | [#16](https://github.com/ncarsner/passphrase-cipher/issues/16) | A plural determiner can precede a slot that cannot be plural |
 | [#17](https://github.com/ncarsner/passphrase-cipher/issues/17) | Record where the word lists came from |
 | [#18](https://github.com/ncarsner/passphrase-cipher/issues/18) | Mixed case at 50/50 is visual noise, not distinctiveness |
+| [#21](https://github.com/ncarsner/passphrase-cipher/issues/21) | Does the offset day still earn its place? |
 
 Three baselines cannot be reproduced at all, and not for want of grammar. `hope`
 turns on a part-of-speech pun, `camels` on alliteration, `aunt` on narrative. All
