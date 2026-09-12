@@ -590,6 +590,15 @@ subject, and carries the old one forward if it does not. That last part is what 
 `fiscal responsibility begins at youth and fades in college` agreeing across three
 clauses with one subject.
 
+The rule lives in `grammar.py` as three named sets — `NOMINAL`, `CLOSES_SUBJECT` and
+`OPENS_CLAUSE` — under a `Clause structure` comment that works the example through
+slot by slot, immediately above the constants and referenced again from the line in
+`render` that uses them. **A new slot has to be entered in the right sets**, or its
+agreement will be wrong without failing anything, which is exactly how the mass-noun
+fault survived. A test asserts the sets do not overlap, that every noun-bearing slot
+is classified, and that the only slots left outside are the four that cannot bear on
+agreement at all.
+
 ### Validating a phrase the user chose
 
 Not built. The pieces are in place for it — the pools are addressable, `structure_bits`

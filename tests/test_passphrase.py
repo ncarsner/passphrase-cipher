@@ -1170,3 +1170,30 @@ class SubjectAgreement(unittest.TestCase):
                  "on", "tuesday"]
         self.assertEqual(grammar.render(structure, words),
                          "Your aunt plants silver maples in a corner of her garden on tuesday")
+
+
+class ClauseSets(unittest.TestCase):
+    """The three sets in grammar are the whole subject rule. A slot must be in the
+    right ones, and a new slot that is in none of them is almost certainly a bug."""
+
+    def test_the_sets_do_not_overlap(self):
+        self.assertEqual(set(grammar.NOMINAL) & set(grammar.CLOSES_SUBJECT), set())
+        self.assertEqual(set(grammar.NOMINAL) & set(grammar.OPENS_CLAUSE), set())
+        self.assertEqual(set(grammar.CLOSES_SUBJECT) & set(grammar.OPENS_CLAUSE), set())
+
+    def test_every_bare_or_determined_noun_slot_can_be_a_subject(self):
+        for slot in ("noun", "bare_plural", "proper", "mass", "weekday", "bare_noun"):
+            self.assertIn(slot, grammar.NOMINAL, slot)
+
+    def test_a_slot_that_governs_agreement_is_classified(self):
+        classified = set(grammar.NOMINAL) | set(grammar.CLOSES_SUBJECT) | set(grammar.OPENS_CLAUSE)
+        unclassified = {slot for structure in grammar.SHAPES.values() for slot in structure
+                        if not grammar.repeats(slot)} - classified
+        # Only slots that cannot bear on agreement may sit outside the three sets.
+        self.assertEqual(unclassified, {"article", "adjective", "adverb", "copula"})
+
+    def test_the_rule_is_documented_where_it_is_implemented(self):
+        source = (Path(__file__).resolve().parent.parent / "grammar.py").read_text()
+        self.assertIn("Clause structure", source)
+        self.assertIn("vessels of fortune are soft-spoken", source)
+        self.assertIn('open_subject = True  # see "Clause structure" above', source)

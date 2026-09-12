@@ -183,6 +183,31 @@ CHUNKED = ("noun", "verb", "adjective", "adverb", "mass", "weekday", "bare_noun"
 CASED = ("noun", "verb", "adjective", "adverb", "mass", "bare_noun", "bare_plural",
          "imperative")
 
+# --- Clause structure -------------------------------------------------------
+#
+# A verb agrees with the subject of its clause, and the subject is that clause's
+# FIRST nominal, not the most recent one. Three sets decide it, and a new slot has
+# to be entered in the right ones or agreement goes wrong without failing anything.
+#
+#   NOMINAL         can be a subject: it takes the role when the role is open
+#   CLOSES_SUBJECT  closes the role: whatever follows is inside a phrase, or an
+#                   object, or a subject already named
+#   OPENS_CLAUSE    reopens the role: the next nominal may be a new subject, and if
+#                   none arrives before the verb the old subject carries forward
+#
+# Worked example, "vessels of fortune are soft-spoken":
+#
+#   vessels   nominal, role open     subject = plural, role closes
+#   of        closes the role        the role stays closed
+#   fortune   nominal, role closed   does not become the subject
+#   are       agrees with plural     read "is" until this rule was written
+#
+# And "fiscal responsibility begins at youth and fades in college": "and" reopens
+# the role, no nominal arrives before "fades", so the old subject carries forward.
+NOMINAL = ("noun", "bare_plural", "proper", "mass", "weekday", "bare_noun")
+CLOSES_SUBJECT = ("preposition", "verb", "imperative", "pronoun")
+OPENS_CLAUSE = ("conjunction", "subordinator")
+
 # Recall is bounded at roughly seven chunks. A shape is judged by what it carries
 # once it has spent that budget, so each one records the phrase it grows by.
 RECALL_BUDGET = 7
@@ -380,11 +405,7 @@ def render(structure, words):
     rendered = []
     number = SINGULAR
     subject = SINGULAR
-    # The subject of a clause is its first nominal. A nominal after a preposition is
-    # inside a phrase and a nominal after a verb is an object, so neither takes the
-    # subject over; a conjunction or subordinator opens a clause that may name a new
-    # one, and carries the old subject forward if it does not.
-    pending = True
+    open_subject = True  # see "Clause structure" above
     for index, slot in enumerate(structure):
         if repeats(slot):
             index = source_slot(structure, index)
@@ -395,32 +416,29 @@ def render(structure, words):
         elif slot == "noun":
             if number == PLURAL:
                 word = pluralize(word)
-            subject, pending = (number, False) if pending else (subject, pending)
         elif slot == "bare_plural":
             number = PLURAL
             word = pluralize(word)
-            subject, pending = (PLURAL, False) if pending else (subject, pending)
         elif slot == "proper":
             word, number = word
-            subject, pending = (number, False) if pending else (subject, pending)
         elif slot in ("mass", "weekday", "bare_noun"):
             number = SINGULAR
-            subject, pending = (SINGULAR, False) if pending else (subject, pending)
         elif slot == "pronoun":
             subject = SINGULAR if word in THIRD_PERSON else (FIRST if word == "i" else PLURAL)
-            pending = False
-        elif slot == "preposition":
-            pending = False
         elif slot == "verb":
             word = word if subject != SINGULAR else conjugate(word)
-            pending = False
-        elif slot == "imperative":
-            pending = False
         elif slot == "copula":
             word = inflect_copula(word, subject)
-        elif slot in ("conjunction", "subordinator"):
-            pending = True
         rendered.append(word)
+
+        # Clause bookkeeping, after the word is rendered so that a verb still reads
+        # the subject its own clause established. See "Clause structure" above.
+        if slot in NOMINAL and open_subject:
+            subject = number
+        if slot in OPENS_CLAUSE:
+            open_subject = True
+        elif slot in NOMINAL or slot in CLOSES_SUBJECT:
+            open_subject = False
     for index, word in enumerate(rendered[:-1]):
         if word == "a" and rendered[index + 1][:1].lower() in "aeiou":
             rendered[index] = "an"
