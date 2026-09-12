@@ -1197,3 +1197,45 @@ class ClauseSets(unittest.TestCase):
         self.assertIn("Clause structure", source)
         self.assertIn("vessels of fortune are soft-spoken", source)
         self.assertIn('open_subject = True  # see "Clause structure" above', source)
+
+
+class DocumentedFigures(unittest.TestCase):
+    """The README quotes list sizes, dice counts and reroll rates. They drift."""
+
+    def setUp(self):
+        self.readme = (Path(__file__).resolve().parent.parent / "README.md").read_text()
+        self.pools = grammar.build_pools()
+
+    def test_the_dice_table_matches_the_pools(self):
+        rows = (("noun", 2592, 5, 0), ("proper", 1296, 4, 0), ("mass", 432, 4, 0),
+                ("article", 36, 2, 0), ("preposition", 60, 3, 36),
+                ("conjunction", 8, 2, 4), ("weekday", 7, 2, 1), ("pronoun", 7, 2, 1))
+        for slot, size, dice_count, rerolled in rows:
+            self.assertEqual(len(self.pools[slot]), size, slot)
+            count, span, accepted = dice.reach(size)
+            self.assertEqual(count, dice_count, slot)
+            self.assertEqual(span - accepted, rerolled, slot)
+
+    def test_the_readme_quotes_the_dice_table(self):
+        for row in ("| noun, verb, adjective, adverb | 2592 | 5 | none |",
+                    "| proper | 1296 | 4 | none |",
+                    "| mass | 432 | 4 | none |",
+                    "| article | 36 | 2 | none |",
+                    "| preposition | 60 | 3 | 36 of 216 |"):
+            self.assertIn(row, self.readme, row)
+
+    def test_the_readme_quotes_the_structure_range(self):
+        pools = {"mixed": self.pools, "floor": grammar.build_pools(mixed_case=False)}
+        bits = {name: [grammar.structure_bits(s, p) for s in grammar.STRUCTURES]
+                for name, p in pools.items()}
+        self.assertIn(f"run from {min(bits['mixed']):.1f} to {max(bits['mixed']):.1f} bits",
+                      self.readme)
+        self.assertIn(f"or {min(bits['floor']):.1f} to {max(bits['floor']):.1f} at the "
+                      f"normalized floor", self.readme)
+
+    def test_the_readme_counts_the_determiners(self):
+        from _articles import article
+        drawn = set(article) - set(grammar.SPELLING_ONLY)
+        self.assertIn(f"The article list holds {len(article)} words", self.readme)
+        self.assertIn(f"so {len(drawn)} are drawn", self.readme)
+        self.assertIn(f"That makes {len(grammar.determiners())} entries", self.readme)

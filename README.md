@@ -87,27 +87,42 @@ The date is public. Anything derived from it is known to an attacker, so it carr
 no entropy and is not counted: it selects which sentence structure is used, nothing
 more. Every word is then drawn uniformly from its list by rejection sampling over
 `secrets` (random mode) or an HMAC-SHA256 stream keyed by the secret (derived mode).
-Entropy is the sum of `log2(list size)` across the slots. The structures shipped here
-run from 68 to 100 bits, and `--words` builds one of any length on the same terms —
-every slot keeps its full list, so a phrase of N words is worth exactly what those N
-slots carry.
+Entropy is the sum of `log2(list size)` across the slots. The date-picked structures
+run from 72.9 to 106.7 bits, or 67.9 to 99.7 at the normalized floor, and `--words`
+builds one of any length on the same terms — every slot keeps its full list, so a
+phrase of N words is worth exactly what those N slots carry.
 
 Nouns and verbs are stored in one form and inflected when rendered: `a` becomes `an`
 before a vowel, a noun takes its plural when its determiner is plural, and a verb
 agrees with the number of its subject. These are spelling rules applied to a word
 already chosen, not choices of their own, so they cost nothing.
 
-Number comes from the determiner. Each of the 26 determiners is tagged with the
-number it forces — `a` and `every` are singular, `these` and `many` are plural, and
-the eleven that work either way appear once for each. That makes 36 entries in the
+Number comes from the determiner. The article list holds 26 words, but `an` is a
+spelling of `a` rather than a choice, so 25 are drawn. Each is tagged with the number
+it forces — `a` and `every` are singular, `these` and `many` are plural, and the
+eleven that work either way appear once for each. That makes 36 entries in the
 article slot: two dice, no rerolls, 5.17 bits.
 
 ## Rolling by hand
 
-Each slot names how many dice to roll. Four dice cover a content list exactly.
-Articles and prepositions are shorter than a power of six, so their rolls fold onto
-the list and the tail is rerolled — 2 outcomes in 36 for articles, 36 in 216 for
-prepositions. Every word stays equally likely.
+Each slot names how many dice to roll, and most lists are sized so that no roll is
+wasted:
+
+| slot | entries | dice | rerolled |
+|---|---|---|---|
+| noun, verb, adjective, adverb | 2592 | 5 | none |
+| proper | 1296 | 4 | none |
+| mass | 432 | 4 | none |
+| article | 36 | 2 | none |
+| preposition | 60 | 3 | 36 of 216 |
+| conjunction, copula, subordinator | 8 | 2 | 4 of 36 |
+| weekday, pronoun | 7 | 2 | 1 of 36 |
+
+A list shorter than a power of six cannot map evenly, so the leftover outcomes are
+rejected and rolled again. That is what keeps every word equally likely: folding the
+tail onto the list instead would make some words twice as likely as others and the
+entropy claim false. Prepositions are the only content-bearing list that pays it —
+English does not supply 216 worth using.
 
 `tools/dice_table.py` prints the roll-to-word table for a list, or for all of them,
 in columns meant for paper:
@@ -274,10 +289,18 @@ python tools/shape_report.py
 python tools/shape_report.py --budget 9
 ```
 
-Four lists serve these shapes: 216 mass nouns, 8 conjunctions, 8 copulas and the 7
-weekdays. Mass nouns are never pluralised and never take a determiner; copulas are
-stored as lemmas and agree with their subject, including `i am`; an imperative verb
-keeps its base form.
+**These shapes are not reachable from `main.py`.** `--words` and the date-picked
+structures draw from six slots — article, adjective, adverb, noun, preposition, verb
+— so the mass nouns, copulas, conjunctions, weekdays, subordinators, pronouns, repeat
+frames and proper nouns are reachable only through `shape_report.py`, which is a
+measurement tool rather than a generator. Tracked as
+[#10](https://github.com/ncarsner/passphrase-cipher/issues/10).
+
+Five lists serve these shapes beyond the four content lists: 216 mass nouns (432 once
+cased), 8 conjunctions, 8 copulas, 7 weekdays and 1296 compound proper nouns. Mass
+nouns are never pluralised and never take a determiner; copulas are stored as lemmas
+and agree with their subject, including `i am`; an imperative verb keeps its base
+form; a proper noun carries its own determiner and number.
 
 ## Against a random password
 
@@ -609,16 +632,43 @@ does not judge them.
 
 ## Word lists
 
-The four content lists — adjective, adverb, noun, verb — hold 1296 words each, so a
-slot is four dice and 10.34 bits, and a phrase can be rolled by hand as readily as
-generated. The article slot holds 36 tagged determiners, also dice-clean. Only
-prepositions (60) are not: English does not supply 216 worth using, and the sampler
-handles any list size correctly.
+The four content lists — adjective, adverb, noun, verb — hold 1296 words each as
+written, and 2592 once each word is paired with its capitalised counterpart, so a
+slot is five dice and 11.34 bits. At the normalized floor it is four dice and 10.34.
+Either way a phrase can be rolled by hand as readily as generated.
 
-Nouns are countable singulars, so every one of them can take a plural.
+Beside them sit 1296 compound proper nouns at four dice, 216 mass nouns (432 cased),
+36 tagged determiners, and 60 prepositions — the only list that costs a reroll.
+
+Nouns are countable singulars, so every one of them can take a plural. Proper nouns
+are single-case and carry their determiner in the entry.
+
+Where each list came from, and the rule that decided membership, is not yet written
+down: see [#17](https://github.com/ncarsner/passphrase-cipher/issues/17).
 
 `tools/audit_wordlists.py` reports each list's size, its entropy, duplicates and
 multiword entries, and how far it sits from the next dice-clean size.
+
+## Known gaps
+
+Recorded as issues rather than left in the margins:
+
+| | |
+|---|---|
+| [#10](https://github.com/ncarsner/passphrase-cipher/issues/10) | Ten of sixteen slots are unreachable from the CLI |
+| [#11](https://github.com/ncarsner/passphrase-cipher/issues/11) | Weekdays render lowercase |
+| [#12](https://github.com/ncarsner/passphrase-cipher/issues/12) | Past participles — `is lost in college`, `are vacationing` |
+| [#13](https://github.com/ncarsner/passphrase-cipher/issues/13) | Negation — `do not smell` |
+| [#14](https://github.com/ncarsner/passphrase-cipher/issues/14) | Validate a phrase the user chose |
+| [#15](https://github.com/ncarsner/passphrase-cipher/issues/15) | Satisfy composition policies with a random affix |
+| [#16](https://github.com/ncarsner/passphrase-cipher/issues/16) | A plural determiner can precede a slot that cannot be plural |
+| [#17](https://github.com/ncarsner/passphrase-cipher/issues/17) | Record where the word lists came from |
+| [#18](https://github.com/ncarsner/passphrase-cipher/issues/18) | Mixed case at 50/50 is visual noise, not distinctiveness |
+
+Three baselines cannot be reproduced at all, and not for want of grammar. `hope`
+turns on a part-of-speech pun, `camels` on alliteration, `aunt` on narrative. All
+three work by correlating word choices, which is exactly what destroys entropy. The
+generator borrows their skeletons, not their wit.
 
 ## Tests
 
