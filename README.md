@@ -319,27 +319,46 @@ guesses per second against a captured hash covers, inside one window:
 
 | window | guesses | reach |
 |---|---|---|
-| 30 days | 2.6e18 | 2^61.2 |
-| 60 days | 5.2e18 | 2^62.2 |
 | 90 days | 7.8e18 | 2^62.8 |
 | 365 days | 3.2e19 | 2^64.8 |
+| 2 years | 6.3e19 | 2^65.8 |
+| 5 years | 1.6e20 | 2^67.1 |
 
-So a 90-day policy protects nothing below about 63 bits:
+Four times the window buys the attacker two bits. Rotation is a weak lever, and it is
+only a lever at all for secrets sitting near the line.
 
-| secret | bits | 30d | 60d | 90d | 365d | time to exhaust |
+| secret | bits | 90d | 365d | 2y | 5y | time to exhaust |
 |---|---|---|---|---|---|---|
 | 8 characters, uniform | 52.6 | gone | gone | gone | gone | 55 minutes |
 | 8 characters, all four classes | 51.4 | gone | gone | gone | gone | 25 minutes |
-| 16 characters, uniform | 105.1 | ok | ok | ok | ok | 7e11 years |
+| 16 characters, uniform | 105.1 | ok | ok | ok | ok | 7.0e11 years |
+| 16 characters, all four classes | 104.8 | ok | ok | ok | ok | 5.7e11 years |
 | `--words 8` | 67.9 | ok | ok | ok | ok | 5 years |
-| `--words 13` | 104.9 | ok | ok | ok | ok | 6e11 years |
+| `--words 10` | 83.5 | ok | ok | ok | ok | 210,162 years |
+| `--words 13` | 104.9 | ok | ok | ok | ok | 5.9e11 years |
 
-**A uniformly random 8-character password falls in under an hour.** It is exhausted a
-thousand times over inside the 90 days its policy grants it, so rotating it on that
-schedule is not a mitigation — it is a formality performed over a secret that was
-already gone. And that is the *best* case for eight characters: a human-chosen one is
-far weaker still, since it is drawn from a distribution an attacker can model rather
-than from 95^8 uniformly.
+**A uniformly random 8-character password falls in under an hour.** Not at the end of
+its 90 days — in the first hour of them. It is exhausted a thousand times over inside
+the window its own policy grants it, so rotating it on that schedule is not a
+mitigation; it is a formality performed over a secret that was already gone. No
+expiry in the table saves it, because no achievable expiry can: the window would have
+to be under an hour.
+
+Sixteen characters is the opposite case. At 105.1 bits it survives every window in
+the table by such a margin that expiry is doing nothing at all — a five-year rotation
+is asking an attacker to stop 10^11 years early. The composition-rule variant at
+104.8 bits is indistinguishable. Both are strong for the same reason `--words 13` is
+strong, and neither is strong *because* it rotates.
+
+`--words 8` is the only row where the window matters. At 67.9 bits it clears a
+five-year window by 0.8 bits and would not clear a decade. It is the row that shows
+what expiry is actually for: a secret close enough to the line that bounding the
+attacker's time changes the answer. Nothing at 8 characters is ever in that position,
+and nothing at 13 words ever needs to be.
+
+That is the *best* case for eight characters, too: a human-chosen one is far weaker
+still, since it is drawn from a distribution an attacker can model rather than from
+95^8 uniformly.
 
 Expiry also has a cost that entropy tables do not show. A person forced to produce a
 new secret every quarter mutates the old one — a trailing digit, a shifted symbol —

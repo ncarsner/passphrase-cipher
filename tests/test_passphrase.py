@@ -737,3 +737,43 @@ class PasswordComparison(unittest.TestCase):
     def test_a_thirteen_word_phrase_fits_the_recall_budget(self):
         self.assertLessEqual(grammar.chunks(grammar.structure_of_length(13)),
                              grammar.RECALL_BUDGET)
+
+
+class RotationWindows(unittest.TestCase):
+    def setUp(self):
+        self.pools = grammar.build_pools()
+
+    def phrase_bits(self, words):
+        return grammar.structure_bits(grammar.structure_of_length(words), self.pools)
+
+    def test_quadrupling_the_window_buys_two_bits(self):
+        self.assertAlmostEqual(entropy.window_bits(1826, 1e12) - entropy.window_bits(365, 1e12),
+                               log2(1826 / 365), places=6)
+
+    def test_eight_characters_fall_inside_every_window(self):
+        for days in (90, 365, 730, 1826):
+            self.assertFalse(entropy.survives(entropy.password_bits(8), days, 1e12), f"{days}d")
+            self.assertFalse(entropy.survives(entropy.composition_bits(8), days, 1e12), f"{days}d")
+
+    def test_sixteen_characters_clear_every_window(self):
+        for days in (90, 365, 730, 1826):
+            self.assertTrue(entropy.survives(entropy.password_bits(16), days, 1e12), f"{days}d")
+            self.assertTrue(entropy.survives(entropy.composition_bits(16), days, 1e12), f"{days}d")
+
+    def test_an_eight_word_phrase_clears_five_years_and_not_ten(self):
+        bits = self.phrase_bits(8)
+        self.assertTrue(entropy.survives(bits, 1826, 1e12))
+        self.assertFalse(entropy.survives(bits, 3652, 1e12))
+
+    def test_ten_and_thirteen_word_phrases_clear_every_window(self):
+        for words in (10, 13):
+            for days in (90, 365, 730, 1826):
+                self.assertTrue(entropy.survives(self.phrase_bits(words), days, 1e12),
+                                f"--words {words} at {days}d")
+
+    def test_the_report_covers_the_documented_windows(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
+        import password_report
+        self.assertEqual([days for days, _ in password_report.WINDOWS], [90, 365, 730, 1826])
+        self.assertEqual([label for _, label in password_report.WINDOWS],
+                         ["90d", "365d", "2y", "5y"])
