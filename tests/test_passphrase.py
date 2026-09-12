@@ -580,3 +580,102 @@ class Cli(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RecallBudget(unittest.TestCase):
+    def setUp(self):
+        self.pools = grammar.build_pools()
+
+    def test_every_shape_records_how_it_grows(self):
+        self.assertEqual(sorted(grammar.GROWTH), sorted(grammar.SHAPES))
+
+    def test_growth_phrases_use_known_slots(self):
+        for name, unit in grammar.GROWTH.items():
+            for slot in unit:
+                if grammar.repeats(slot):
+                    self.assertLess(int(slot[1:]), len(grammar.SHAPES[name]), f"{name}: {slot}")
+                else:
+                    self.assertIn(slot, self.pools, f"{name}: {slot}")
+
+    def test_growing_never_overruns_the_budget(self):
+        for budget in (4, 7, 9, 12):
+            for name in grammar.SHAPES:
+                grown = grammar.grow(name, budget)
+                spent = grammar.chunks(grown)
+                if grammar.chunks(grammar.SHAPES[name]) <= budget:
+                    self.assertLessEqual(spent, budget, f"{name} at {budget}: {spent}")
+
+    def test_growing_spends_the_budget_when_it_can(self):
+        for name, unit in grammar.GROWTH.items():
+            if not grammar.chunks(unit):
+                continue
+            headroom = grammar.RECALL_BUDGET - grammar.chunks(grammar.grow(name))
+            self.assertLess(headroom, grammar.chunks(unit), f"{name} left {headroom} unspent")
+
+    def test_a_growth_phrase_that_buys_no_chunk_cannot_grow(self):
+        self.assertIsNone(grammar.marginal_bits("answer", self.pools))
+        self.assertEqual(grammar.grow("answer"), grammar.SHAPES["answer"])
+
+    def test_marginal_bits_is_the_unit_rate(self):
+        unit = grammar.GROWTH["signal"]
+        self.assertAlmostEqual(
+            grammar.marginal_bits("signal", self.pools),
+            grammar.structure_bits(unit, self.pools) / grammar.chunks(unit),
+        )
+
+    def test_growing_adds_bits_without_adding_chunks_beyond_the_budget(self):
+        for name in grammar.SHAPES:
+            base, grown = grammar.SHAPES[name], grammar.grow(name)
+            self.assertGreaterEqual(
+                grammar.structure_bits(grown, self.pools),
+                grammar.structure_bits(base, self.pools),
+                name,
+            )
+
+    def test_a_grown_shape_still_renders(self):
+        stream = derive.RandomStream()
+        for name in grammar.SHAPES:
+            grown = grammar.grow(name)
+            phrase = grammar.render(grown, grammar.compose(grown, self.pools, stream))
+            self.assertEqual(len(phrase.split()), len(grown), f"{name}: {phrase}")
+
+
+class RepeatAgreement(unittest.TestCase):
+    def test_a_repeated_noun_takes_the_number_of_its_own_determiner(self):
+        structure = ("article", "noun", "article", "=1")
+        words = [("a", grammar.SINGULAR), "moth", ("many", grammar.PLURAL), "moth"]
+        self.assertEqual(grammar.render(structure, words), "a moth many moths")
+
+    def test_a_repeat_follows_a_chain_back_to_the_drawn_word(self):
+        structure = ("article", "noun", "=1", "=2")
+        words = [("the", grammar.SINGULAR), "kite", "kite", "kite"]
+        self.assertEqual(grammar.render(structure, words), "the kite kite kite")
+
+    def test_a_repeated_noun_can_become_singular_again(self):
+        structure = ("article", "noun", "article", "=1")
+        words = [("many", grammar.PLURAL), "moth", ("a", grammar.SINGULAR), "moth"]
+        self.assertEqual(grammar.render(structure, words), "many moths a moth")
+
+
+class PronounAgreement(unittest.TestCase):
+    def test_third_person_singular_takes_the_inflected_verb(self):
+        for word in ("he", "she", "it"):
+            structure = ("pronoun", "verb")
+            self.assertEqual(grammar.render(structure, [word, "walk"]), f"{word} walks")
+
+    def test_other_pronouns_take_the_base_verb(self):
+        for word in ("i", "they", "we", "you"):
+            structure = ("pronoun", "verb")
+            self.assertEqual(grammar.render(structure, [word, "walk"]), f"{word} walk")
+
+    def test_the_copula_agrees_with_its_pronoun(self):
+        structure = ("pronoun", "copula")
+        self.assertEqual(grammar.render(structure, ["i", "be"]), "i am")
+        self.assertEqual(grammar.render(structure, ["she", "be"]), "she is")
+        self.assertEqual(grammar.render(structure, ["they", "be"]), "they are")
+        self.assertEqual(grammar.render(structure, ["i", "seem"]), "i seem")
+
+    def test_every_pronoun_is_covered(self):
+        for word in grammar.build_pools()["pronoun"]:
+            rendered = grammar.render(("pronoun", "copula"), [word, "be"])
+            self.assertIn(rendered.split()[1], ("am", "is", "are"), rendered)

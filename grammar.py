@@ -48,6 +48,10 @@ PLURAL_SIBILANTS = ("s", "x", "z", "ch", "sh")
 # Copulas are stored as lemmas and agree with their subject. Only "be" is
 # suppletive; the rest take the ordinary third-person -s in the singular.
 COPULA_FORMS = {"be": ("is", "are")}
+FIRST_PERSON_COPULA = {"be": "am"}
+THIRD_PERSON = ("he", "it", "she")
+# "i" and "you" take the same verb form as a plural subject, except for the copula.
+FIRST = "first"
 
 # Slots that draw from another list rather than one of their own. A bare noun
 # phrase carries no determiner, which is how mass nouns, weekdays and bare
@@ -146,6 +150,21 @@ SHAPES = {
 CHUNKED = ("noun", "verb", "adjective", "adverb", "mass", "weekday", "bare_noun", "bare_plural",
            "imperative")
 
+# Recall is bounded at roughly seven chunks. A shape is judged by what it carries
+# once it has spent that budget, so each one records the phrase it grows by.
+RECALL_BUDGET = 7
+
+GROWTH = {
+    "signal": ("preposition", "article", "noun"),
+    "aunt": ("preposition", "article", "noun"),
+    "vessels": ("conjunction", "adjective"),
+    "fiscal": ("conjunction", "verb", "preposition", "mass"),
+    "petty": ("preposition", "article", "adjective", "bare_noun"),
+    "camels": ("adjective",),
+    "answer": ("copula", "article", "=1"),
+    "hope": ("conjunction", "adverb", "verb", "=3"),
+}
+
 
 def repeats(slot):
     return slot.startswith(REPEAT)
@@ -153,6 +172,24 @@ def repeats(slot):
 
 def chunks(structure):
     return sum(1 for slot in structure if slot in CHUNKED)
+
+
+def grow(name, budget=RECALL_BUDGET):
+    """Repeat a shape's growth phrase until the next one would overrun the budget."""
+    structure = list(SHAPES[name])
+    unit = GROWTH[name]
+    if not chunks(unit):
+        return tuple(structure)
+    while chunks(structure) + chunks(unit) <= budget:
+        structure.extend(unit)
+    return tuple(structure)
+
+
+def marginal_bits(name, pools):
+    """Bits each chunk of a shape's growth phrase buys, or None if it buys no chunk."""
+    unit = GROWTH[name]
+    spent = chunks(unit)
+    return structure_bits(unit, pools) / spent if spent else None
 
 
 def determiners():
@@ -234,19 +271,29 @@ def pluralize(noun_word):
 
 
 def inflect_copula(lemma, number):
+    if number == FIRST:
+        return FIRST_PERSON_COPULA.get(lemma, lemma)
     if lemma in COPULA_FORMS:
         return COPULA_FORMS[lemma][0 if number == SINGULAR else 1]
     return conjugate(lemma) if number == SINGULAR else lemma
+
+
+def source_slot(structure, index):
+    """Follow a repeat back to the slot that actually drew a word."""
+    while repeats(structure[index]):
+        index = int(structure[index][1:])
+    return index
 
 
 def render(structure, words):
     rendered = []
     number = SINGULAR
     subject = SINGULAR
-    for index, (slot, word) in enumerate(zip(structure, words)):
+    for index, slot in enumerate(structure):
         if repeats(slot):
-            rendered.append(rendered[int(slot[1:])])
-            continue
+            index = source_slot(structure, index)
+            slot = structure[index]
+        word = words[index]
         if slot == "article":
             word, number = word
         elif slot == "noun":
@@ -258,8 +305,10 @@ def render(structure, words):
             word = pluralize(word)
         elif slot in ("mass", "weekday", "bare_noun"):
             subject = number = SINGULAR
+        elif slot == "pronoun":
+            subject = SINGULAR if word in THIRD_PERSON else (FIRST if word == "i" else PLURAL)
         elif slot == "verb":
-            word = word if subject == PLURAL else conjugate(word)
+            word = word if subject != SINGULAR else conjugate(word)
         elif slot == "copula":
             word = inflect_copula(word, subject)
         rendered.append(word)
