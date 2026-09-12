@@ -215,6 +215,22 @@ def both_cases(words):
     return tuple(sorted(set(words) | {upper_first(word) for word in words}))
 
 
+def initial_pool(slot, pool):
+    """The pool a sentence-initial slot draws from.
+
+    The first word of a phrase is capitalised because it starts a sentence, so a
+    drawn capital would be invisible there — the reader cannot tell whether the
+    dice chose it. A cased slot in first position therefore draws one case only,
+    and the bit is given up openly rather than reported and not delivered.
+
+    Every structure the CLI builds starts with a determiner, which is not a cased
+    slot, so in practice the sentence capital costs nothing.
+    """
+    if slot not in CASED:
+        return pool
+    return tuple(sorted({lower_first(word) for word in pool}))
+
+
 def repeats(slot):
     return slot.startswith(REPEAT)
 
@@ -278,8 +294,15 @@ def build_pools(mixed_case=True):
     return pools
 
 
+def pool_for(structure, index, pools):
+    slot = structure[index]
+    return initial_pool(slot, pools[slot]) if index == 0 else pools[slot]
+
+
 def structure_bits(structure, pools):
-    return entropy.bits_for([len(pools[slot]) for slot in structure if not repeats(slot)])
+    sizes = [len(pool_for(structure, index, pools))
+             for index, slot in enumerate(structure) if not repeats(slot)]
+    return entropy.bits_for(sizes)
 
 
 def eligible_structures(pools, target_bits):
@@ -295,8 +318,11 @@ def structure_for(date_key, pools, target_bits):
 
 def compose(structure, pools, stream):
     words = []
-    for slot in structure:
-        words.append(words[int(slot[1:])] if repeats(slot) else derive.choose(stream, pools[slot]))
+    for index, slot in enumerate(structure):
+        if repeats(slot):
+            words.append(words[int(slot[1:])])
+        else:
+            words.append(derive.choose(stream, pool_for(structure, index, pools)))
     return words
 
 
@@ -372,4 +398,6 @@ def render(structure, words):
     for index, word in enumerate(rendered[:-1]):
         if word == "a" and rendered[index + 1][:1].lower() in "aeiou":
             rendered[index] = "an"
+    if rendered:
+        rendered[0] = upper_first(rendered[0])
     return " ".join(rendered)

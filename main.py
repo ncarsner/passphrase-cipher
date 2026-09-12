@@ -59,8 +59,8 @@ def roll_phrase(structure, pools, prompts=None, source=None):
     prompts = prompts or sys.stderr
     source = source or sys.stdin
     words = []
-    for slot in structure:
-        pool = pools[slot]
+    for index, slot in enumerate(structure):
+        pool = grammar.pool_for(structure, index, pools)
         count, span, accepted = dice.reach(len(pool))
         while True:
             print(f"{slot}: roll {count} dice > ", end="", file=prompts, flush=True)

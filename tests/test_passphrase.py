@@ -184,32 +184,32 @@ class Grammar(unittest.TestCase):
     def test_article_agreement(self):
         pair = ("article", "noun")
         one = grammar.SINGULAR
-        self.assertEqual(grammar.render(pair, [("a", one), "apple"]), "an apple")
-        self.assertEqual(grammar.render(pair, [("a", one), "pear"]), "a pear")
-        self.assertEqual(grammar.render(pair, [("the", one), "apple"]), "the apple")
+        self.assertEqual(grammar.render(pair, [("a", one), "apple"]), "An apple")
+        self.assertEqual(grammar.render(pair, [("a", one), "pear"]), "A pear")
+        self.assertEqual(grammar.render(pair, [("the", one), "apple"]), "The apple")
 
     def test_verbs_agree_with_a_singular_subject(self):
         structure = ("article", "noun", "verb")
         words = [("the", grammar.SINGULAR), "clock", "paint"]
-        self.assertEqual(grammar.render(structure, words), "the clock paints")
+        self.assertEqual(grammar.render(structure, words), "The clock paints")
 
     def test_verbs_agree_with_a_plural_subject(self):
         structure = ("article", "noun", "verb")
         words = [("these", grammar.PLURAL), "clock", "paint"]
-        self.assertEqual(grammar.render(structure, words), "these clocks paint")
+        self.assertEqual(grammar.render(structure, words), "These clocks paint")
 
     def test_number_follows_the_nearest_determiner(self):
         structure = ("article", "noun", "verb", "article", "noun")
         words = [("these", grammar.PLURAL), "clock", "paint", ("a", grammar.SINGULAR), "box"]
-        self.assertEqual(grammar.render(structure, words), "these clocks paint a box")
+        self.assertEqual(grammar.render(structure, words), "These clocks paint a box")
 
     def test_only_verb_slots_are_conjugated(self):
         structure = ("article", "noun", "verb")
         rendered = grammar.render(structure, [("the", grammar.SINGULAR), "watch", "watch"])
-        self.assertEqual(rendered, "the watch watches")
+        self.assertEqual(rendered, "The watch watches")
 
     def test_a_trailing_article_does_not_overrun(self):
-        self.assertEqual(grammar.render(("article",), [("a", grammar.SINGULAR)]), "a")
+        self.assertEqual(grammar.render(("article",), [("a", grammar.SINGULAR)]), "A")
 
     def test_composed_words_come_from_their_slots(self):
         structure = grammar.STRUCTURES[0]
@@ -419,20 +419,20 @@ class NewSlots(unittest.TestCase):
 
     def test_bare_plural_pluralises_and_governs_the_verb(self):
         structure = ("bare_plural", "verb")
-        self.assertEqual(grammar.render(structure, ["camel", "kick"]), "camels kick")
+        self.assertEqual(grammar.render(structure, ["camel", "kick"]), "Camels kick")
 
     def test_mass_and_weekday_stay_bare_and_singular(self):
-        self.assertEqual(grammar.render(("mass", "verb"), ["carbon", "drift"]), "carbon drifts")
-        self.assertEqual(grammar.render(("weekday", "verb"), ["tuesday", "arrive"]), "tuesday arrives")
+        self.assertEqual(grammar.render(("mass", "verb"), ["carbon", "drift"]), "Carbon drifts")
+        self.assertEqual(grammar.render(("weekday", "verb"), ["tuesday", "arrive"]), "Tuesday arrives")
 
     def test_a_mass_subject_takes_a_singular_copula(self):
-        self.assertEqual(grammar.render(("mass", "copula"), ["fortune", "be"]), "fortune is")
+        self.assertEqual(grammar.render(("mass", "copula"), ["fortune", "be"]), "Fortune is")
 
     def test_a_repeat_slot_echoes_an_earlier_word(self):
         one = ("the", grammar.SINGULAR)
         structure = ("article", "noun", "copula", "article", "=1")
         words = [one, "key", "be", one, None]
-        self.assertEqual(grammar.render(structure, words), "the key is the key")
+        self.assertEqual(grammar.render(structure, words), "The key is the key")
 
     def test_a_repeat_slot_carries_no_bits_and_no_chunk(self):
         plain = ("article", "noun")
@@ -448,7 +448,7 @@ class NewSlots(unittest.TestCase):
         self.assertEqual(len(set(words)), 1)
 
     def test_imperative_keeps_the_base_form(self):
-        self.assertEqual(grammar.render(("imperative", "preposition"), ["believe", "in"]), "believe in")
+        self.assertEqual(grammar.render(("imperative", "preposition"), ["believe", "in"]), "Believe in")
 
     def test_shapes_use_known_slots_and_count_chunks(self):
         for name, structure in grammar.SHAPES.items():
@@ -646,36 +646,36 @@ class RepeatAgreement(unittest.TestCase):
     def test_a_repeated_noun_takes_the_number_of_its_own_determiner(self):
         structure = ("article", "noun", "article", "=1")
         words = [("a", grammar.SINGULAR), "moth", ("many", grammar.PLURAL), "moth"]
-        self.assertEqual(grammar.render(structure, words), "a moth many moths")
+        self.assertEqual(grammar.render(structure, words), "A moth many moths")
 
     def test_a_repeat_follows_a_chain_back_to_the_drawn_word(self):
         structure = ("article", "noun", "=1", "=2")
         words = [("the", grammar.SINGULAR), "kite", "kite", "kite"]
-        self.assertEqual(grammar.render(structure, words), "the kite kite kite")
+        self.assertEqual(grammar.render(structure, words), "The kite kite kite")
 
     def test_a_repeated_noun_can_become_singular_again(self):
         structure = ("article", "noun", "article", "=1")
         words = [("many", grammar.PLURAL), "moth", ("a", grammar.SINGULAR), "moth"]
-        self.assertEqual(grammar.render(structure, words), "many moths a moth")
+        self.assertEqual(grammar.render(structure, words), "Many moths a moth")
 
 
 class PronounAgreement(unittest.TestCase):
     def test_third_person_singular_takes_the_inflected_verb(self):
         for word in ("he", "she", "it"):
             structure = ("pronoun", "verb")
-            self.assertEqual(grammar.render(structure, [word, "walk"]), f"{word} walks")
+            self.assertEqual(grammar.render(structure, [word, "walk"]), f"{grammar.upper_first(word)} walks")
 
     def test_other_pronouns_take_the_base_verb(self):
         for word in ("i", "they", "we", "you"):
             structure = ("pronoun", "verb")
-            self.assertEqual(grammar.render(structure, [word, "walk"]), f"{word} walk")
+            self.assertEqual(grammar.render(structure, [word, "walk"]), f"{grammar.upper_first(word)} walk")
 
     def test_the_copula_agrees_with_its_pronoun(self):
         structure = ("pronoun", "copula")
-        self.assertEqual(grammar.render(structure, ["i", "be"]), "i am")
-        self.assertEqual(grammar.render(structure, ["she", "be"]), "she is")
-        self.assertEqual(grammar.render(structure, ["they", "be"]), "they are")
-        self.assertEqual(grammar.render(structure, ["i", "seem"]), "i seem")
+        self.assertEqual(grammar.render(structure, ["i", "be"]), "I am")
+        self.assertEqual(grammar.render(structure, ["she", "be"]), "She is")
+        self.assertEqual(grammar.render(structure, ["they", "be"]), "They are")
+        self.assertEqual(grammar.render(structure, ["i", "seem"]), "I seem")
 
     def test_every_pronoun_is_covered(self):
         for word in grammar.build_pools()["pronoun"]:
@@ -905,9 +905,9 @@ class MixedCase(unittest.TestCase):
 
     def test_an_is_chosen_by_the_letter_not_by_the_case(self):
         singular = ("a", grammar.SINGULAR)
-        self.assertEqual(grammar.render(("article", "noun"), [singular, "Apple"]), "an Apple")
-        self.assertEqual(grammar.render(("article", "noun"), [singular, "apple"]), "an apple")
-        self.assertEqual(grammar.render(("article", "noun"), [singular, "Moth"]), "a Moth")
+        self.assertEqual(grammar.render(("article", "noun"), [singular, "Apple"]), "An Apple")
+        self.assertEqual(grammar.render(("article", "noun"), [singular, "apple"]), "An apple")
+        self.assertEqual(grammar.render(("article", "noun"), [singular, "Moth"]), "A Moth")
 
     def test_normalising_text_costs_one_bit_per_content_word(self):
         structure = grammar.structure_of_length(13)
@@ -949,3 +949,77 @@ class MixedCase(unittest.TestCase):
         finally:
             sys.stdout, sys.stderr = stdout, stderr
         self.assertNotIn("normalised", errors.getvalue())
+
+
+class SentenceCase(unittest.TestCase):
+    """The first word is capitalised because it starts a sentence, not because it was drawn."""
+
+    def setUp(self):
+        self.pools = grammar.build_pools()
+        self.lower = grammar.build_pools(mixed_case=False)
+
+    def test_a_phrase_starts_with_a_capital(self):
+        stream = derive.RandomStream()
+        for words in range(2, 25):
+            structure = grammar.structure_of_length(words)
+            phrase = grammar.render(structure, grammar.compose(structure, self.pools, stream))
+            self.assertTrue(phrase[:1].isupper(), phrase)
+
+    def test_every_shipped_shape_starts_with_a_capital(self):
+        stream = derive.RandomStream()
+        for name, structure in grammar.SHAPES.items():
+            phrase = grammar.render(structure, grammar.compose(structure, self.pools, stream))
+            self.assertTrue(phrase[:1].isupper(), f"{name}: {phrase}")
+
+    def test_a_sentence_initial_content_slot_draws_one_case(self):
+        for slot in grammar.CASED:
+            pool = grammar.initial_pool(slot, self.pools[slot])
+            self.assertEqual(len(pool), len(self.lower[slot]), slot)
+            self.assertFalse(any(grammar.is_capitalized(word) for word in pool), slot)
+
+    def test_a_sentence_initial_function_slot_is_untouched(self):
+        for slot in ("article", "preposition", "copula", "pronoun", "weekday"):
+            self.assertEqual(grammar.initial_pool(slot, self.pools[slot]), self.pools[slot], slot)
+
+    def test_the_capital_costs_nothing_where_a_determiner_leads(self):
+        for words in range(3, 25):
+            structure = grammar.structure_of_length(words)
+            if structure[0] in grammar.CASED:
+                continue
+            naive = entropy.bits_for([len(self.pools[s]) for s in structure if not grammar.repeats(s)])
+            self.assertAlmostEqual(grammar.structure_bits(structure, self.pools), naive, places=9,
+                                   msg=f"--words {words}")
+
+    def test_the_capital_costs_exactly_one_bit_where_a_content_word_leads(self):
+        for name, structure in grammar.SHAPES.items():
+            if structure[0] not in grammar.CASED:
+                continue
+            naive = entropy.bits_for([len(self.pools[s]) for s in structure if not grammar.repeats(s)])
+            self.assertAlmostEqual(grammar.structure_bits(structure, self.pools), naive - 1,
+                                   places=9, msg=name)
+
+    def test_every_structure_the_cli_builds_leads_with_a_function_word(self):
+        for structure in grammar.STRUCTURES:
+            self.assertNotIn(structure[0], grammar.CASED, "-".join(structure))
+
+    def test_a_drawn_word_is_never_capitalised_in_first_position(self):
+        stream = derive.RandomStream()
+        structure = ("bare_plural", "verb")
+        for _ in range(200):
+            words = grammar.compose(structure, self.pools, stream)
+            self.assertFalse(grammar.is_capitalized(words[0]), words)
+
+    def test_an_survives_the_sentence_capital(self):
+        singular = ("a", grammar.SINGULAR)
+        self.assertEqual(grammar.render(("article", "noun"), [singular, "apple"]), "An apple")
+        self.assertEqual(grammar.render(("article", "noun"), [singular, "Apple"]), "An Apple")
+        self.assertEqual(grammar.render(("article", "noun"), [singular, "moth"]), "A moth")
+
+    def test_dice_mode_rolls_the_same_pool_the_sampler_draws_from(self):
+        structure = ("bare_plural", "verb")
+        pool = grammar.pool_for(structure, 0, self.pools)
+        rolls = io.StringIO("1" * dice.dice_needed(len(pool)) + "\n"
+                            + "1" * dice.dice_needed(len(self.pools["verb"])) + "\n")
+        words = main.roll_phrase(structure, self.pools, io.StringIO(), rolls)
+        self.assertEqual(words[0], pool[0])
+        self.assertFalse(grammar.is_capitalized(words[0]))

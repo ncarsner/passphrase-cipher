@@ -451,6 +451,31 @@ reroll.
 | noun, verb, adjective, adverb | 2592 | 5 | 0% | 11.34 |
 | mass | 432 | 4 | 0% | 8.75 |
 
+### The sentence capital
+
+The first word of a phrase is capitalised because it begins a sentence. That capital
+is a rendering rule, not a draw, so a cased slot in first position gives up its bit
+openly: it draws one case only. A drawn capital there would be invisible — the reader
+cannot tell whether the dice chose it or the sentence did — and a bit nobody can
+observe is not a bit.
+
+In practice it costs nothing. Every structure `--words N` builds from three words up,
+and all thirteen date-picked structures, begin with a determiner, which is not a
+cased slot:
+
+```
+Their mysterious jetliner Spreads many jokes across her unkempt Units under no lapels
+Each Better rattle Accents every Supper toward many portable series around their car
+```
+
+Of the shipped shapes, `signal`, `vessels`, `fiscal`, `petty` and `camels` lead with a
+content word and so pay the bit; `aunt`, `answer` and `hope` lead with a determiner or
+copula and do not. Tests assert both cases, and that `--words` and the date-picked
+structures always fall on the free side.
+
+`a` still becomes `an` by the following letter rather than its case, and the sentence
+capital is applied after that rule, so `An Apple` and `A moth` both render correctly.
+
 ### Normalizing text
 
 A receiving system that **normalizes text** — folds case before comparing — collapses
