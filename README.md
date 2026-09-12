@@ -2,7 +2,8 @@
 #### an experiment in generating access protocols rooted in time and oriented around language.
 
 Passphrases are assembled from part-of-speech word lists by uniform, diceware-style
-sampling. The date sets the shape of the sentence; a secret sets the words.
+sampling. The shape of the sentence and the words in it are both drawn in secret; the
+date decides only how often a derived phrase rotates.
 
 ## Usage
 
@@ -12,8 +13,8 @@ Standard library only. No install step.
 python main.py
 ```
 
-Draws fresh entropy and prints a phrase, with the date key, sentence structure and
-entropy estimate on stderr.
+Draws fresh entropy and prints a phrase, with the sentence structure and entropy
+estimate on stderr. Only derived mode consults the date, and only it prints a key.
 
 ```
 PASSPHRASE_SECRET=... python main.py --mode derived --label mail
@@ -43,8 +44,10 @@ Options:
 - `--rotate day|hour` — how often the date key advances, and with it the phrase
 - `--bits N` — minimum entropy target, default 77.5 (six-word EFF diceware parity)
 - `--count N` — several phrases at once, random mode only
-- `--words N` — build a phrase of exactly N words instead of letting the date pick a
-  shape; any length from two words up
+- `--words N` — build a phrase of exactly N words instead of drawing a structure; any
+  length from two words up
+- `--shape NAME` — use a named shape, grown to the recall budget
+- `--shapes` — list the named shapes with their measurements
 - `--at ISO` — generate for another moment
 - `--lowercase` — draw content words in one case, for a system that normalizes text
   before comparing; costs one bit per content word and reports the honest figure
@@ -102,26 +105,22 @@ The sentence structure used to be derived from the date, which made it public to
 an attacker knew which slots were in play and searched only those. It is now drawn
 like any other slot, from the same source as the words:
 
-| | floor at `--bits 77.5` |
-|---|---|
-| structure derived from the date | 78.1 bits |
-| structure drawn in secret | **81.4 bits** |
-
-`log2(10)` = 3.32 bits for ten eligible structures, at no cost to the reader — a
-phrase is regenerated from the secret or read off the page, never recalled by its
-shape. The CLI reports the count so the figure is visible:
+`log2` of the eligible count, at no cost to the reader — a phrase is regenerated from
+the secret or read off the page, never recalled by its shape. Eighteen structures
+clear the default target, so the draw is worth **4.17 bits**. The CLI reports the
+count so the figure is visible:
 
 ```
 structure  article-noun-verb-preposition-article-adjective-noun-preposition-article-noun
-           1 of 10 eligible, drawn in secret, worth 3.32 bits
+           1 of 18 eligible, drawn in secret, worth 4.17 bits
 ```
 
 `--words N` fixes the shape, so there is no choice to draw and no bits to add.
 
 Every word is then drawn uniformly from its list by rejection sampling over
 `secrets` (random mode) or an HMAC-SHA256 stream keyed by the secret (derived mode).
-Entropy is the sum of `log2(list size)` across the slots. The date-picked structures
-run from 72.9 to 106.7 bits, or 67.9 to 99.7 at the normalized floor, and `--words`
+Entropy is the sum of `log2(list size)` across the slots. The candidate structures
+run from 44.2 to 144.8 bits, or 42.2 to 138.8 at the normalized floor, and `--words`
 builds one of any length on the same terms — every slot keeps its full list, so a
 phrase of N words is worth exactly what those N slots carry.
 
@@ -322,12 +321,30 @@ python tools/shape_report.py
 python tools/shape_report.py --budget 9
 ```
 
-**These shapes are not reachable from `main.py`.** `--words` and the date-picked
-structures draw from six slots — article, adjective, adverb, noun, preposition, verb
-— so the mass nouns, copulas, conjunctions, weekdays, subordinators, pronouns, repeat
-frames and proper nouns are reachable only through `shape_report.py`, which is a
-measurement tool rather than a generator. Tracked as
-[#10](https://github.com/ncarsner/passphrase-cipher/issues/10).
+These shapes are drawn like any other structure. Each one grown to the recall budget
+joins the thirteen plain structures in the candidate pool, so a phrase off the default
+path may be a proper-noun sentence or a repeat frame as readily as a plain one:
+
+```
+$ python main.py --quiet
+Fortunes on Oxygen seem true but Faint yet uncovered or Faraway yet Rough
+Dante Alighieri Advances past loyalty and Sands onto Irony or Grooves onto wool
+```
+
+`--shape NAME` picks one outright, and `--shapes` lists them with what each is worth:
+
+```
+shape     words chunks   bits  baseline
+signal       19      7  144.8  believe in the power of the signal of the noise
+aunt         13      7  104.1  your aunt planted silver maples in a corner of her garden on tuesday
+petty        12      7  103.5  petty still is the watchful eye of mother
+...
+answer        9      2   44.2  the answer key is the answer is the key
+```
+
+A named shape adds no selection bits, because the reader chose it rather than drawing
+it. `camels` and `answer` fall short of the default target and are reachable only that
+way.
 
 Five lists serve these shapes beyond the four content lists: 216 mass nouns (432 once
 cased), 8 conjunctions, 8 copulas, 7 weekdays and 1296 compound proper nouns. Mass
@@ -688,7 +705,6 @@ Recorded as issues rather than left in the margins:
 
 | | |
 |---|---|
-| [#10](https://github.com/ncarsner/passphrase-cipher/issues/10) | Ten of sixteen slots are unreachable from the CLI |
 | [#11](https://github.com/ncarsner/passphrase-cipher/issues/11) | Weekdays render lowercase |
 | [#12](https://github.com/ncarsner/passphrase-cipher/issues/12) | Past participles — `is lost in college`, `are vacationing` |
 | [#13](https://github.com/ncarsner/passphrase-cipher/issues/13) | Negation — `do not smell` |

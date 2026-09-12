@@ -17,7 +17,7 @@ adverb = [
     "begrudgingly", "believably", "belligerently", "below", "beneficially", "benevolently", "best", "better",
     "bewilderingly", "bewitchingly", "bilingually", "binomially", "bitingly", "bitterly", "bizarrely", "blandly",
     "blankly", "blatantly", "blearily", "blessedly", "blindingly", "blindly", "blissfully", "blithely", "bluntly",
-    "blurrily", "boastfully", "boisterously", "boldly", "bookishly", "boorishly", "boringly", "both", "bouncily",
+    "blurrily", "boastfully", "boisterously", "boldly", "bookishly", "boorishly", "boringly", "bleakly", "bouncily",
     "boundlessly", "bravely", "brazenly", "breathlessly", "breezily", "briefly", "brightly", "brilliantly", "briskly",
     "broadly", "bruisingly", "brusquely", "bumpily", "buoyantly", "bureaucratically", "busily", "bustlingly",
     "calmly", "candidly", "cannily", "capably", "capriciously", "captivatingly", "carefully", "carelessly",

@@ -337,9 +337,22 @@ def structure_bits(structure, pools):
     return entropy.bits_for(sizes)
 
 
+def candidate_structures():
+    """Every shape the generator may draw.
+
+    The thirteen plain structures, plus each named shape grown to the recall
+    budget. The shapes carry the slots the plain structures never use -- mass
+    nouns, copulas, conjunctions, weekdays, subordinators, pronouns, repeat frames
+    and compound proper nouns -- so without them those lists are unreachable from
+    the command line and only a reporting tool can see them.
+    """
+    return tuple(dict.fromkeys(STRUCTURES + tuple(grow(name) for name in SHAPES)))
+
+
 def eligible_structures(pools, target_bits):
-    matches = tuple(s for s in STRUCTURES if structure_bits(s, pools) >= target_bits)
-    return matches or STRUCTURES
+    candidates = candidate_structures()
+    matches = tuple(s for s in candidates if structure_bits(s, pools) >= target_bits)
+    return matches or candidates
 
 
 def choose_structure(stream, pools, target_bits):
