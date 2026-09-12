@@ -20,7 +20,7 @@ import grammar
 
 BASELINES = grammar.BASELINES
 
-HEADER = f"{'shape':<9}{'words':>6}{'chunks':>7}{'bits':>7}{'b/chunk':>9}  {'strength':<12}"
+HEADER = f"{'shape':<9}{'slots':>6}{'chunks':>7}{'bits':>7}{'b/chunk':>9}  {'strength':<12}"
 
 
 def line(name, structure, bits, count, suffix=""):
@@ -41,6 +41,8 @@ def main():
               for name, s in grammar.SHAPES.items()}
 
     print(f"as written, ranked by total bits (budget {args.budget} chunks)\n")
+    print("slots, not words: a proper noun is one slot and one chunk spread over 1.8 words\n"
+          "on average, so a shape using one renders longer than its slot count.\n")
     print(HEADER + " fits")
     for name in sorted(shapes, key=lambda n: -shapes[n][0]):
         bits, count = shapes[name]

@@ -9,6 +9,7 @@ from _mass import mass
 from _nouns import noun
 from _prepositions import preposition
 from _pronouns import pronoun
+from _propers import proper
 from _subordinators import subordinator
 from _verbs import verb
 from _weekdays import weekday
@@ -57,7 +58,7 @@ FIRST = "first"
 # phrase carries no determiner, which is how mass nouns, weekdays and bare
 # plurals are used.
 SLOT_SOURCE = {"bare_noun": "noun", "bare_plural": "noun", "imperative": "verb"}
-BARE = ("mass", "weekday", "bare_noun", "bare_plural")
+BARE = ("mass", "weekday", "bare_noun", "bare_plural", "proper")
 
 # A slot written "=3" repeats whatever was rendered at position 3. It draws no
 # word, so it carries no entropy and adds no chunk — the reader already holds
@@ -144,6 +145,8 @@ BASELINES = {
     "camels": "crafty quiet camels kick carbon quickly",
     "answer": "the answer key is the answer is the key",
     "hope": "is a lost hope ever a lost hope if you never lost hope",
+    "cayman": "we are vacationing in grand cayman",
+    "smoky": "the great smoky mountains don't smell like marshmallows",
 }
 
 SHAPES = {
@@ -159,10 +162,12 @@ SHAPES = {
     "answer": ("article", "noun", "noun", "copula", "article", "=1", "copula", "article", "=2"),
     "hope": ("copula", "article", "adjective", "noun", "adverb", "article", "=2", "=3",
              "subordinator", "pronoun", "adverb", "verb", "=3"),
+    "cayman": ("pronoun", "verb", "preposition", "proper"),
+    "smoky": ("proper", "verb", "preposition", "mass"),
 }
 
 CHUNKED = ("noun", "verb", "adjective", "adverb", "mass", "weekday", "bare_noun", "bare_plural",
-           "imperative")
+           "imperative", "proper")
 
 # Content slots carry both cases. A list of 1296 lowercase words plus its 1296
 # capitalised counterparts is 2592 entries: exactly +1 bit, and still dice-clean —
@@ -191,6 +196,8 @@ GROWTH = {
     "camels": ("adjective",),
     "answer": ("copula", "article", "=1"),
     "hope": ("conjunction", "adverb", "verb", "=3"),
+    "cayman": ("conjunction", "pronoun", "verb", "proper"),
+    "smoky": ("conjunction", "verb", "preposition", "mass"),
 }
 
 
@@ -281,6 +288,7 @@ def build_pools(mixed_case=True):
         "noun": tuple(sorted(set(noun))),
         "preposition": tuple(sorted(set(preposition))),
         "pronoun": tuple(sorted(set(pronoun))),
+        "proper": tuple(sorted(set(proper))),
         "subordinator": tuple(sorted(set(subordinator))),
         "verb": tuple(sorted(set(verb))),
         "weekday": tuple(sorted(set(weekday))),
@@ -372,6 +380,11 @@ def render(structure, words):
     rendered = []
     number = SINGULAR
     subject = SINGULAR
+    # The subject of a clause is its first nominal. A nominal after a preposition is
+    # inside a phrase and a nominal after a verb is an object, so neither takes the
+    # subject over; a conjunction or subordinator opens a clause that may name a new
+    # one, and carries the old subject forward if it does not.
+    pending = True
     for index, slot in enumerate(structure):
         if repeats(slot):
             index = source_slot(structure, index)
@@ -380,20 +393,33 @@ def render(structure, words):
         if slot == "article":
             word, number = word
         elif slot == "noun":
-            subject = number
             if number == PLURAL:
                 word = pluralize(word)
+            subject, pending = (number, False) if pending else (subject, pending)
         elif slot == "bare_plural":
-            subject = number = PLURAL
+            number = PLURAL
             word = pluralize(word)
+            subject, pending = (PLURAL, False) if pending else (subject, pending)
+        elif slot == "proper":
+            word, number = word
+            subject, pending = (number, False) if pending else (subject, pending)
         elif slot in ("mass", "weekday", "bare_noun"):
-            subject = number = SINGULAR
+            number = SINGULAR
+            subject, pending = (SINGULAR, False) if pending else (subject, pending)
         elif slot == "pronoun":
             subject = SINGULAR if word in THIRD_PERSON else (FIRST if word == "i" else PLURAL)
+            pending = False
+        elif slot == "preposition":
+            pending = False
         elif slot == "verb":
             word = word if subject != SINGULAR else conjugate(word)
+            pending = False
+        elif slot == "imperative":
+            pending = False
         elif slot == "copula":
             word = inflect_copula(word, subject)
+        elif slot in ("conjunction", "subordinator"):
+            pending = True
         rendered.append(word)
     for index, word in enumerate(rendered[:-1]):
         if word == "a" and rendered[index + 1][:1].lower() in "aeiou":

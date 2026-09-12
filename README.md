@@ -134,6 +134,8 @@ than referred to by name:
 | camels | crafty quiet camels kick carbon quickly |
 | answer | the answer key is the answer is the key |
 | hope | is a lost hope ever a lost hope if you never lost hope |
+| cayman | we are vacationing in grand cayman |
+| smoky | the great smoky mountains don't smell like marshmallows |
 
 Each was parsed into a part-of-speech structure, and that structure becomes a shape
 the generator can fill from the word lists. What the phrase is *about* is discarded —
@@ -518,6 +520,75 @@ entropy figure wrong.
 Tests enforce all of it: every word in a cased pool has its counterpart, each cased
 pool is exactly twice its source, the gain is exactly 1.000 bit, every cased pool is
 dice-clean, and no capital appears anywhere but the first letter.
+
+## Compound proper nouns
+
+A separate list of 1296 names — countries, cities, landmarks, institutions and
+historical figures — drawn the same way as any other slot: four dice, no reroll,
+10.34 bits.
+
+```
+The Great Smoky Mountains smell like marshmallow
+The Boston Herald reports about crime
+We visit in Grand Cayman
+```
+
+### One draw, one chunk, several words
+
+A proper noun is a single semantic unit, so it costs one chunk of the recall budget
+however many words it spends. The list averages 1.84 words per entry:
+
+| words in the entry | entries |
+|---|---|
+| 1 (`Tokyo`, `Afghanistan`) | 445 |
+| 2 (`Grand Cayman`, `Marie Curie`) | 654 |
+| 3 (`the Grand Canyon`) | 164 |
+| 4 or more (`the Great Smoky Mountains`) | 33 |
+
+This is the `of the ___` trade in a different shape: more surface, same recall cost.
+It buys no extra entropy — `the Great Smoky Mountains` and `Tokyo` are both one draw
+from 1296 and worth exactly 10.34 bits. A long name is not a stronger name.
+
+A shape using a `proper` slot therefore renders longer than its slot count, which is
+why `tools/shape_report.py` counts slots rather than words. `--words N` never uses
+the slot, so its exact-length guarantee is untouched, and a test asserts it.
+
+### The determiner is part of the name
+
+`proper` is a bare slot: it takes no determiner from the article list, because a name
+that wants one carries it. 236 of the 1296 entries begin with `the`, and the article
+slot could not supply it correctly — `the Hague` needs it, `Tokyo` refuses it, and
+nothing in the spelling says which.
+
+Each entry is `(name, number)`. The number is tagged rather than read off the
+spelling, because the spelling lies in both directions: `the Great Smoky Mountains`
+takes a plural verb and `the Netherlands` takes a singular one despite looking the
+same. 34 entries are plural — mountain ranges, island groups, `the Great Lakes`.
+
+### Single case
+
+Proper nouns are capitalised by nature, so they sit out the case doubling. A
+lowercase `grand cayman` would be the odd variant rather than the marked one, which
+is the same reason weekdays are excluded. The list stays at 1296 and four dice, and
+carries no case bit.
+
+### Subject agreement, corrected
+
+Adding a slot whose number can be plural exposed a fault that had been in the
+renderer since the mass-noun list landed. The subject was whatever nominal came last,
+so a noun inside a prepositional phrase took the clause over:
+
+```
+before   Vessels of fortune is soft-spoken and polite
+after    Vessels of fortune are soft-spoken and polite
+```
+
+The rule now is that the subject of a clause is its **first** nominal. A nominal
+after a preposition is inside a phrase and a nominal after a verb is an object, so
+neither takes over; a conjunction or subordinator opens a clause that may name a new
+subject, and carries the old one forward if it does not. That last part is what keeps
+`fiscal responsibility begins at youth and fades in college` agreeing across three
+clauses with one subject.
 
 ### Validating a phrase the user chose
 

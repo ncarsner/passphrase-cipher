@@ -248,6 +248,8 @@ class WordLists(unittest.TestCase):
 
     def test_words_are_lowercase(self):
         for name, words in self.pools.items():
+            if name == "proper":
+                continue
             for word in (w[0] if isinstance(w, tuple) else w for w in words):
                 self.assertEqual(word, word.lower(), f"{name}: {word}")
                 self.assertRegex(word, r"^[a-z]+(?:-[a-z]+)*$", f"{name}: {word}")
@@ -462,7 +464,13 @@ class NewSlots(unittest.TestCase):
     def test_shapes_render_to_their_own_length(self):
         for name, structure in grammar.SHAPES.items():
             words = grammar.compose(structure, self.pools, derive.RandomStream())
-            self.assertEqual(len(grammar.render(structure, words).split()), len(structure), name)
+            rendered = len(grammar.render(structure, words).split())
+            if "proper" in structure:
+                # A proper noun is one draw and one chunk, spread over one word or
+                # several: "Tokyo" and "the Great Smoky Mountains" cost the same.
+                self.assertGreaterEqual(rendered, len(structure), name)
+            else:
+                self.assertEqual(rendered, len(structure), name)
 
 
 class Pluralization(unittest.TestCase):
@@ -639,7 +647,11 @@ class RecallBudget(unittest.TestCase):
         for name in grammar.SHAPES:
             grown = grammar.grow(name)
             phrase = grammar.render(grown, grammar.compose(grown, self.pools, stream))
-            self.assertEqual(len(phrase.split()), len(grown), f"{name}: {phrase}")
+            # One slot is one draw and one chunk. A proper noun spends several words
+            # on it, so the rendered length is at least the slot count, never less.
+            self.assertGreaterEqual(len(phrase.split()), len(grown), f"{name}: {phrase}")
+            if not any(slot == "proper" for slot in grown):
+                self.assertEqual(len(phrase.split()), len(grown), f"{name}: {phrase}")
 
 
 class RepeatAgreement(unittest.TestCase):
@@ -1023,3 +1035,138 @@ class SentenceCase(unittest.TestCase):
         words = main.roll_phrase(structure, self.pools, io.StringIO(), rolls)
         self.assertEqual(words[0], pool[0])
         self.assertFalse(grammar.is_capitalized(words[0]))
+
+
+class ProperNouns(unittest.TestCase):
+    """One draw, one chunk, however many words the name happens to take."""
+
+    def setUp(self):
+        self.pools = grammar.build_pools()
+        self.proper = self.pools["proper"]
+
+    def test_the_list_is_dice_clean(self):
+        count, span, accepted = dice.reach(len(self.proper))
+        self.assertEqual(len(self.proper), 6 ** 4)
+        self.assertEqual(accepted, span)
+        self.assertEqual(count, 4)
+
+    def test_every_entry_is_a_name_and_a_number(self):
+        for entry in self.proper:
+            self.assertIsInstance(entry, tuple, entry)
+            name, number = entry
+            self.assertIn(number, (grammar.SINGULAR, grammar.PLURAL), name)
+
+    def test_every_name_is_capitalised_after_any_determiner(self):
+        for name, _ in self.proper:
+            head = name[4:] if name.startswith("the ") else name
+            self.assertTrue(head[:1].isupper(), name)
+
+    def test_a_determiner_is_part_of_the_name(self):
+        """The slot is bare, so a name that wants "the" carries it in the entry."""
+        self.assertIn(("the Great Smoky Mountains", grammar.PLURAL), self.proper)
+        self.assertIn(("the Boston Herald", grammar.SINGULAR), self.proper)
+        self.assertIn(("Grand Cayman", grammar.SINGULAR), self.proper)
+        leading = [name for name, _ in self.proper if name.startswith("the ")]
+        self.assertGreater(len(leading), 100)
+        for name in leading:
+            self.assertTrue(name[4:5].isupper(), name)
+
+    def test_a_plural_name_is_tagged_plural(self):
+        tags = dict(self.proper)
+        for name in ("the Alps", "the Andes", "the Great Lakes", "the Himalayas", "the Rockies"):
+            self.assertEqual(tags[name], grammar.PLURAL, name)
+        for name in ("the Netherlands", "the Philippines", "the Bahamas"):
+            self.assertEqual(tags[name], grammar.SINGULAR, f"{name} takes a singular verb")
+
+    def test_names_are_unique(self):
+        names = [name for name, _ in self.proper]
+        self.assertEqual(len(set(names)), len(names))
+
+    def test_no_name_carries_punctuation_a_user_must_type(self):
+        for name, _ in self.proper:
+            self.assertRegex(name, r"^(the )?[A-Za-z][A-Za-z-]*( [A-Za-z-]+)*$", name)
+
+    def test_the_slot_is_bare_chunked_and_uncased(self):
+        self.assertIn("proper", grammar.BARE)
+        self.assertIn("proper", grammar.CHUNKED)
+        self.assertNotIn("proper", grammar.CASED)
+
+    def test_the_list_carries_no_case_bit(self):
+        self.assertEqual(grammar.build_pools(mixed_case=False)["proper"], self.proper)
+
+    def test_the_tagged_number_governs_the_verb(self):
+        plural = ("the Great Smoky Mountains", grammar.PLURAL)
+        singular = ("the Boston Herald", grammar.SINGULAR)
+        structure = ("proper", "verb")
+        self.assertEqual(grammar.render(structure, [plural, "smell"]),
+                         "The Great Smoky Mountains smell")
+        self.assertEqual(grammar.render(structure, [singular, "report"]),
+                         "The Boston Herald reports")
+
+    def test_a_proper_object_does_not_take_over_the_subject(self):
+        structure = ("bare_plural", "verb", "preposition", "proper", "conjunction", "verb")
+        words = ["camel", "walk", "through", ("the Alps", grammar.PLURAL), "and", "rest"]
+        self.assertEqual(grammar.render(structure, words),
+                         "Camels walk through the Alps and rest")
+        words = ["camel", "walk", "through", ("Tokyo", grammar.SINGULAR), "and", "rest"]
+        self.assertEqual(grammar.render(structure, words),
+                         "Camels walk through Tokyo and rest")
+
+    def test_the_shapes_reach_the_phrases_they_were_drawn_from(self):
+        self.assertEqual(
+            grammar.render(grammar.SHAPES["smoky"],
+                           [("the Great Smoky Mountains", grammar.PLURAL), "smell", "like",
+                            "marshmallow"]),
+            "The Great Smoky Mountains smell like marshmallow")
+        self.assertEqual(
+            grammar.render(grammar.SHAPES["cayman"],
+                           ["we", "visit", "in", ("Grand Cayman", grammar.SINGULAR)]),
+            "We visit in Grand Cayman")
+
+    def test_a_proper_slot_is_one_chunk_however_many_words(self):
+        self.assertEqual(grammar.chunks(("proper",)), 1)
+        self.assertEqual(grammar.chunks(grammar.SHAPES["cayman"]), 2)
+
+    def test_words_keeps_its_exact_length_guarantee(self):
+        stream = derive.RandomStream()
+        for words in range(2, 25):
+            structure = grammar.structure_of_length(words)
+            self.assertNotIn("proper", structure, f"--words {words}")
+            phrase = grammar.render(structure, grammar.compose(structure, self.pools, stream))
+            self.assertEqual(len(phrase.split()), words)
+
+
+class SubjectAgreement(unittest.TestCase):
+    """The subject is the first nominal of a clause, not the most recent one."""
+
+    def test_a_nominal_inside_a_prepositional_phrase_is_not_the_subject(self):
+        structure = grammar.SHAPES["vessels"]
+        words = ["vessel", "of", "fortune", "be", "soft-spoken", "and", "polite"]
+        self.assertEqual(grammar.render(structure, words),
+                         "Vessels of fortune are soft-spoken and polite")
+
+    def test_a_nominal_after_a_verb_is_not_the_subject(self):
+        structure = ("bare_plural", "verb", "mass", "conjunction", "verb")
+        words = ["camel", "kick", "carbon", "and", "rest"]
+        self.assertEqual(grammar.render(structure, words), "Camels kick carbon and rest")
+
+    def test_a_new_clause_may_name_a_new_subject(self):
+        structure = ("bare_plural", "verb", "subordinator", "article", "noun", "verb")
+        words = ["camel", "rest", "while", ("the", grammar.SINGULAR), "clock", "tick"]
+        self.assertEqual(grammar.render(structure, words), "Camels rest while the clock ticks")
+
+    def test_a_clause_without_a_new_subject_carries_the_old_one(self):
+        structure = grammar.SHAPES["fiscal"]
+        words = ["fiscal", "responsibility", "begin", "at", "youth", "and", "fade", "in",
+                 "college", "and", "return", "in", "adulthood"]
+        self.assertEqual(
+            grammar.render(structure, words),
+            "Fiscal responsibility begins at youth and fades in college and returns in adulthood")
+
+    def test_every_baseline_shape_renders_its_own_baseline_agreement(self):
+        structure = grammar.SHAPES["aunt"]
+        words = [("your", grammar.SINGULAR), "aunt", "plant", "silver", "maple", "in",
+                 ("a", grammar.SINGULAR), "corner", "of", ("her", grammar.SINGULAR), "garden",
+                 "on", "tuesday"]
+        self.assertEqual(grammar.render(structure, words),
+                         "Your aunt plants silver maples in a corner of her garden on tuesday")
