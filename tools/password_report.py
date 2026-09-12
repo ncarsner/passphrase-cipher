@@ -16,8 +16,16 @@ import entropy
 import grammar
 
 RATES = ((100, "online, 100/s"), (1e10, "GPU, 1e10/s"), (1e12, "offline, 1e12/s"))
-# Rotation windows a policy actually sets, in days.
-WINDOWS = ((90, "90d"), (365, "365d"), (730, "2y"), (1826, "5y"))
+# Windows chosen to bracket the lengths where rows change state, not to match any
+# policy calendar. Each one flips at least one row in the grid below.
+WINDOWS = ((1 / 24, "1 hour"), (1, "1 day"), (7, "1 week"), (30, "30 days"),
+           (90, "90 days"), (365, "1 year"), (3653, "10 years"))
+
+# A verdict inside this margin is too close to assert either way.
+EDGE = 0.5
+
+CHARACTERS = (8, 9, 10, 11, 12)
+PHRASES = (6, 7, 8, 9, 10)
 
 
 def main():
@@ -27,6 +35,9 @@ def main():
     args = parser.parse_args()
 
     pools = grammar.build_pools()
+
+    def phrase(words):
+        return grammar.structure_bits(grammar.structure_of_length(words), pools)
 
     print(f"printable ASCII is {entropy.PRINTABLE} characters, "
           f"{entropy.bits_for([entropy.PRINTABLE]):.4f} bits each\n")
@@ -47,37 +58,36 @@ def main():
         print(f"{f'--words {words}':<26}{bits:>7.1f}  {entropy.strength(bits):<12}"
               f"  {chars:.1f} random characters, {grammar.chunks(structure)} chunks")
 
-    print(f"\nwhat a {args.expiry}-day rotation window is worth\n")
-    print(f"{'rate':<20}{'reaches':>10}  exhausts")
-    for rate, label in RATES:
-        reach = entropy.window_bits(args.expiry, rate)
-        print(f"{label:<20}{f'2^{reach:.1f}':>10}  every secret below {reach:.1f} bits")
-
-    print(f"\n{'secret':<26}{'bits':>7}  survives {args.expiry}d at "
-          f"{args.rate:.0e}/s?   time to exhaust")
-    phrase = lambda n: grammar.structure_bits(grammar.structure_of_length(n), pools)
-    subjects = [("8 chars, uniform", entropy.password_bits(8)),
-                ("8 chars, all 4 classes", entropy.composition_bits(8)),
-                ("16 chars, uniform", entropy.password_bits(16)),
-                ("16 chars, all 4 classes", entropy.composition_bits(16)),
-                ("--words 8", phrase(8)),
-                ("--words 10", phrase(10)),
-                ("--words 13", phrase(13))]
+    print(f"\nthe longest window each secret outlasts, at {args.rate:.0e} guesses per second\n")
+    print(f"{'secret':<26}{'bits':>7}  outlasts")
+    subjects = [(f"{n} characters", entropy.password_bits(n)) for n in CHARACTERS]
+    subjects += [(f"--words {n}", phrase(n)) for n in PHRASES]
     for name, bits in subjects:
-        verdict = "yes" if entropy.survives(bits, args.expiry, args.rate) else "NO"
-        span = entropy.describe(entropy.guesses_at(bits, args.rate))
-        print(f"{name:<26}{bits:>7.1f}  {verdict:<27} {span}")
+        print(f"{name:<26}{bits:>7.1f}  {entropy.describe(entropy.outlasts(bits, args.rate))}")
 
     print(f"\nrotation windows, against an {args.rate:.0e}/s attacker\n")
-    print(f"{'window':<26}" + "".join(f"{label:>9}" for _, label in WINDOWS))
-    print(f"{'reaches':<26}"
-          + "".join(f"{f'2^{entropy.window_bits(d, args.rate):.1f}':>9}" for d, _ in WINDOWS))
+    print(f"{'window':<26}" + "".join(f"{label:>10}" for _, label in WINDOWS))
+    print(f"{'attacker reaches':<26}"
+          + "".join(f"{f'2^{entropy.window_bits(d, args.rate):.1f}':>10}" for d, _ in WINDOWS))
     print()
-    print(f"{'secret':<26}" + "".join(f"{label:>9}" for _, label in WINDOWS))
     for name, bits in subjects:
-        marks = "".join(f"{'ok' if entropy.survives(bits, d, args.rate) else 'gone':>9}"
-                        for d, _ in WINDOWS)
-        print(f"{name:<26}{marks}")
+        cells = ""
+        for days, _ in WINDOWS:
+            margin = bits - entropy.window_bits(days, args.rate)
+            cells += f"{('edge' if abs(margin) < EDGE else 'holds' if margin > 0 else 'gone'):>10}"
+        print(f"{name:<26}{cells}")
+    print(f"\n'edge' is a verdict within {EDGE} bits of the window: too close to assert.")
+
+    print(f"\nwhere a length stops mattering\n")
+    for label, lengths, bits_of in (("character", CHARACTERS, entropy.password_bits),
+                                    ("word", PHRASES, phrase)):
+        previous = None
+        for length in lengths:
+            span = entropy.describe(entropy.outlasts(bits_of(length), args.rate))
+            gain = "" if previous is None else f"  ({bits_of(length) - previous:+.1f} bits)"
+            print(f"  {length:>2} {label}s  {span}{gain}")
+            previous = bits_of(length)
+        print()
 
 
 if __name__ == "__main__":

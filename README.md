@@ -311,60 +311,94 @@ and it is a sentence rather than sixteen characters of line noise. That is the w
 claim of the system, stated as a number: **the same entropy, at seven chunks of
 memory instead of sixteen unrelated symbols.**
 
-### What expiry is worth
+### Rotation windows
 
-A rotation policy assumes the secret can be exhausted, and bounds how long the
-attacker has to do it. That assumption is checkable. An attacker running 10^12
-guesses per second against a captured hash covers, inside one window:
+A secret has exactly one non-arbitrary rotation window: the longest one it outlasts.
+Anything shorter leaves the attacker short of the space; anything longer is time the
+attacker never needed. At 10^12 guesses per second that window is `2**bits / rate`,
+and it is a property of the secret, not of the calendar:
 
-| window | guesses | reach |
+| length | bits | outlasts |
 |---|---|---|
-| 90 days | 7.8e18 | 2^62.8 |
-| 365 days | 3.2e19 | 2^64.8 |
-| 2 years | 6.3e19 | 2^65.8 |
-| 5 years | 1.6e20 | 2^67.1 |
+| 8 characters | 52.6 | 1.8 hours |
+| 9 characters | 59.1 | 7.3 days |
+| 10 characters | 65.7 | 1.9 years |
+| 11 characters | 72.3 | 180 years |
+| 12 characters | 78.8 | 17,123 years |
 
-Four times the window buys the attacker two bits. Rotation is a weak lever, and it is
-only a lever at all for secrets sitting near the line.
+| length | bits | chunks | outlasts |
+|---|---|---|---|
+| `--words 6` | 51.7 | 4 | 1.0 hours |
+| `--words 7` | 57.6 | 4 | 2.5 days |
+| `--words 8` | 67.9 | 5 | 9.0 years |
+| `--words 9` | 73.1 | 5 | 324 years |
+| `--words 10` | 83.5 | 6 | 420,325 years |
 
-| secret | bits | 90d | 365d | 2y | 5y | time to exhaust |
-|---|---|---|---|---|---|---|
-| 8 characters, uniform | 52.6 | gone | gone | gone | gone | 55 minutes |
-| 8 characters, all four classes | 51.4 | gone | gone | gone | gone | 25 minutes |
-| 16 characters, uniform | 105.1 | ok | ok | ok | ok | 7.0e11 years |
-| 16 characters, all four classes | 104.8 | ok | ok | ok | ok | 5.7e11 years |
-| `--words 8` | 67.9 | ok | ok | ok | ok | 5 years |
-| `--words 10` | 83.5 | ok | ok | ok | ok | 210,162 years |
-| `--words 13` | 104.9 | ok | ok | ok | ok | 5.9e11 years |
+One character is 6.57 bits, so it multiplies the window by 95. One word is worth
+between 5.2 and 10.3 bits depending on whether the slot it lands in is a content
+word or connective tissue. Either way the window moves by orders of magnitude per
+increment, which is why so few lengths sit anywhere near a policy calendar.
 
-**A uniformly random 8-character password falls in under an hour.** Not at the end of
-its 90 days — in the first hour of them. It is exhausted a thousand times over inside
-the window its own policy grants it, so rotating it on that schedule is not a
-mitigation; it is a formality performed over a secret that was already gone. No
-expiry in the table saves it, because no achievable expiry can: the window would have
-to be under an hour.
+### Where the increments land
 
-Sixteen characters is the opposite case. At 105.1 bits it survives every window in
-the table by such a margin that expiry is doing nothing at all — a five-year rotation
-is asking an attacker to stop 10^11 years early. The composition-rule variant at
-104.8 bits is indistinguishable. Both are strong for the same reason `--words 13` is
-strong, and neither is strong *because* it rotates.
+Windows chosen to bracket the transitions rather than to match a policy calendar:
 
-`--words 8` is the only row where the window matters. At 67.9 bits it clears a
-five-year window by 0.8 bits and would not clear a decade. It is the row that shows
-what expiry is actually for: a secret close enough to the line that bounding the
-attacker's time changes the answer. Nothing at 8 characters is ever in that position,
-and nothing at 13 words ever needs to be.
+| secret | 1 hour | 1 day | 1 week | 30 days | 90 days | 1 year | 10 years |
+|---|---|---|---|---|---|---|---|
+| attacker reaches | 2^51.7 | 2^56.3 | 2^59.1 | 2^61.2 | 2^62.8 | 2^64.8 | 2^68.1 |
+| 8 characters | holds | gone | gone | gone | gone | gone | gone |
+| 9 characters | holds | holds | edge | gone | gone | gone | gone |
+| 10 characters | holds | holds | holds | holds | holds | holds | gone |
+| 11 characters | holds | holds | holds | holds | holds | holds | holds |
+| 12 characters | holds | holds | holds | holds | holds | holds | holds |
+| `--words 6` | edge | gone | gone | gone | gone | gone | gone |
+| `--words 7` | holds | holds | gone | gone | gone | gone | gone |
+| `--words 8` | holds | holds | holds | holds | holds | holds | edge |
+| `--words 9` | holds | holds | holds | holds | holds | holds | holds |
+| `--words 10` | holds | holds | holds | holds | holds | holds | holds |
 
-That is the *best* case for eight characters, too: a human-chosen one is far weaker
-still, since it is drawn from a distribution an attacker can model rather than from
-95^8 uniformly.
+`edge` marks a verdict within half a bit of the window, too close to assert in either
+direction. Nine characters against a one-week rotation is 0.06 bits of margin; six
+words against one hour is 0.02.
 
-Expiry also has a cost that entropy tables do not show. A person forced to produce a
-new secret every quarter mutates the old one — a trailing digit, a shifted symbol —
-and the marginal entropy of the new password given the old is a few bits, not fifty.
-NIST SP 800-63B advises against arbitrary periodic rotation for exactly this reason,
-recommending rotation on evidence of compromise instead.
+Reading down the columns, only four of the seven windows change anything:
+
+| window | newly exhausted |
+|---|---|
+| 1 hour | nothing — every length still holds |
+| 1 day | 8 characters, `--words 6` |
+| 1 week | `--words 7` |
+| 30 days | 9 characters |
+| 90 days | nothing |
+| 1 year | nothing |
+| 10 years | 10 characters, `--words 8` |
+
+**Nothing at all changes between 30 days and one year.** A 30-day window reaches
+2^61.2 and a one-year window reaches 2^64.8, and no length in the table falls in
+that band — there is no secret whose fate a quarterly policy decides but a monthly
+or an annual one does not. The common ninety-day rotation is a choice made inside
+an empty interval.
+
+The whole usable range of expiry is spanned by four character lengths and four word
+counts. Below eight characters or six words nothing survives any window; at eleven
+characters or nine words everything survives all of them. Between those bounds a
+single increment moves the window by two to four orders of magnitude, so a length is
+almost never near the line — it is decided several steps before the policy is
+written, or several steps after.
+
+Twelve characters and ten words are past the point where the window matters at all,
+at 17,123 and 420,325 years. For those the rotation schedule is a filing convention.
+
+### What that means for eight characters
+
+Eight uniformly random characters are exhausted in 1.8 hours. Not at the end of a
+ninety-day window — in the first two hours of it. No achievable expiry changes that,
+because the window would have to be shorter than the walk to the coffee machine. The
+composition-rule variant at 51.4 bits is worse, at 50 minutes.
+
+That is also the best case. A human-chosen eight-character password is drawn from a
+distribution an attacker can model, not from 95^8 uniformly, and is weaker again by
+a margin no table here can bound.
 
 ### Rotation without mutation
 

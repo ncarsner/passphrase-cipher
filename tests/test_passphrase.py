@@ -771,9 +771,75 @@ class RotationWindows(unittest.TestCase):
                 self.assertTrue(entropy.survives(self.phrase_bits(words), days, 1e12),
                                 f"--words {words} at {days}d")
 
-    def test_the_report_covers_the_documented_windows(self):
+class RotationThresholds(unittest.TestCase):
+    """The window a secret outlasts is derived from its bits, never chosen."""
+
+    def setUp(self):
+        self.pools = grammar.build_pools()
+
+    def phrase_bits(self, words):
+        return grammar.structure_bits(grammar.structure_of_length(words), self.pools)
+
+    def test_outlasts_inverts_window_bits(self):
+        for bits in (52.6, 67.9, 104.9):
+            days = entropy.outlasts(bits, 1e12) / (60 * 60 * 24)
+            self.assertAlmostEqual(entropy.window_bits(days, 1e12), bits, places=6)
+
+    def test_a_secret_holds_just_inside_its_own_window_and_not_outside(self):
+        for bits in (52.6, 59.1, 67.9):
+            days = entropy.outlasts(bits, 1e12) / (60 * 60 * 24)
+            self.assertTrue(entropy.survives(bits, days * 0.99, 1e12), bits)
+            self.assertFalse(entropy.survives(bits, days * 1.01, 1e12), bits)
+
+    def test_one_character_multiplies_the_window_by_the_alphabet(self):
+        for length in (8, 9, 10, 11):
+            wider = entropy.outlasts(entropy.password_bits(length + 1), 1e12)
+            self.assertAlmostEqual(wider / entropy.outlasts(entropy.password_bits(length), 1e12),
+                                   entropy.PRINTABLE, places=6)
+
+    def lengths(self):
         sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
         import password_report
-        self.assertEqual([days for days, _ in password_report.WINDOWS], [90, 365, 730, 1826])
-        self.assertEqual([label for _, label in password_report.WINDOWS],
-                         ["90d", "365d", "2y", "5y"])
+        rows = [entropy.password_bits(n) for n in password_report.CHARACTERS]
+        return rows + [self.phrase_bits(n) for n in password_report.PHRASES], password_report
+
+    def test_the_documented_windows_span_every_transition(self):
+        rows, report = self.lengths()
+        first, last = report.WINDOWS[0][0], report.WINDOWS[-1][0]
+        for bits in rows:
+            days = entropy.outlasts(bits, 1e12) / (60 * 60 * 24)
+            self.assertTrue(first < days or days < last,
+                            f"{bits:.1f} bits turns over outside the documented span")
+
+    def test_nothing_turns_over_between_thirty_days_and_a_year(self):
+        rows, _ = self.lengths()
+        floor, ceiling = entropy.window_bits(30, 1e12), entropy.window_bits(365, 1e12)
+        stranded = [b for b in rows if floor < b < ceiling]
+        self.assertEqual(stranded, [], f"a length does turn over in the band: {stranded}")
+
+    def test_the_windows_that_do_turn_a_length_over(self):
+        _, report = self.lengths()
+        turning = []
+        previous = None
+        for days, label in report.WINDOWS:
+            rows, _ = self.lengths()
+            if previous is not None and any(entropy.survives(b, previous, 1e12)
+                                            and not entropy.survives(b, days, 1e12) for b in rows):
+                turning.append(label)
+            previous = days
+        self.assertEqual(turning, ["1 day", "1 week", "30 days", "10 years"])
+
+    def test_a_ninety_day_policy_separates_one_step_in_each_column(self):
+        self.assertFalse(entropy.survives(entropy.password_bits(9), 90, 1e12))
+        self.assertTrue(entropy.survives(entropy.password_bits(10), 90, 1e12))
+        self.assertFalse(entropy.survives(self.phrase_bits(7), 90, 1e12))
+        self.assertTrue(entropy.survives(self.phrase_bits(8), 90, 1e12))
+
+    def test_eight_characters_are_gone_within_hours(self):
+        seconds = entropy.outlasts(entropy.password_bits(8), 1e12)
+        self.assertLess(seconds, 2 * 60 * 60)
+        self.assertLess(entropy.outlasts(entropy.composition_bits(8), 1e12), seconds)
+
+    def test_describe_keeps_a_decimal_below_ten_units(self):
+        self.assertEqual(entropy.describe(60 * 60 * 1.8), "1.8 hours")
+        self.assertEqual(entropy.describe(60 * 60 * 24 * 7.3), "7.3 days")

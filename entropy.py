@@ -37,7 +37,8 @@ SPANS = (
 def describe(seconds):
     for size, name in SPANS:
         if seconds >= size:
-            return f"{seconds / size:,.0f} {name}"
+            count = seconds / size
+            return f"{count:,.1f} {name}" if count < 10 else f"{count:,.0f} {name}"
     return "under a second"
 
 
@@ -85,3 +86,13 @@ def window_bits(days, rate):
 def survives(bits, days, rate):
     """Whether a secret outlasts the policy that rotates it."""
     return bits > window_bits(days, rate)
+
+
+def outlasts(bits, rate):
+    """Seconds of guessing a secret withstands: the whole space at that rate.
+
+    The inverse of `window_bits`, and the only non-arbitrary rotation window for
+    a given secret — every shorter window leaves the attacker short, every longer
+    one is time the attacker did not need.
+    """
+    return 2 ** bits / rate
