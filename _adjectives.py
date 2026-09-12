@@ -103,7 +103,7 @@ adjective = [
     "ritzy", "robust", "rolling", "romantic", "roomy", "rotten", "rough", "round", "ruddy", "rude", "rural", "rustic",
     "ruthless", "sable", "sacred", "sad", "safe", "saline", "salty", "same", "sandy", "sapphire", "sappy", "sassy",
     "satisfying", "scared", "scary", "scattered", "scented", "scientific", "scintillating", "scrawny", "screeching",
-    "seasoned", "second", "secret", "secure", "sedate", "seemingly", "seemly", "seething", "selfish", "selfless",
+    "seamless", "seasoned", "second", "secret", "secure", "sedate", "seemly", "seething", "selfish", "selfless",
     "seminal", "sensitive", "serene", "serious", "sexy", "shaded", "sharp", "shimmering", "shiny", "short", "showy",
     "shy", "sick", "silent", "silken", "silky", "silly", "simple", "sincere", "single", "singular", "skillful",
     "skinny", "slatted", "sleek", "sleepy", "slim", "slimy", "slippery", "sloppy", "slow", "small", "smart", "smelly",

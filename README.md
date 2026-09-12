@@ -35,8 +35,27 @@ Options:
 - `--rotate day|hour` — how often the date key advances, and with it the phrase
 - `--bits N` — minimum entropy target, default 77.5 (six-word EFF diceware parity)
 - `--count N` — several phrases at once, random mode only
+- `--words N` — build a phrase of exactly N words instead of letting the date pick a
+  shape; any length from two words up
 - `--at ISO` — generate for another moment
 - `--quiet` — phrase only
+
+## The offset day
+
+The date that goes into the key is not always today. The hour of use decides which
+day qualifies:
+
+| hour mod 3 | day used |
+|---|---|
+| 0 | today |
+| 1 | tomorrow |
+| 2 | yesterday |
+
+So the key rotates every hour through three dates rather than changing once at
+midnight, and the day a phrase was made is not the day it names. This costs nothing
+and buys nothing in entropy — the hour is as public as the date — but it is what
+gives the key its rhythm, and it is reproducible by anyone who knows the scheme and
+the hour.
 
 ## Where the entropy comes from
 
@@ -44,8 +63,10 @@ The date is public. Anything derived from it is known to an attacker, so it carr
 no entropy and is not counted: it selects which sentence structure is used, nothing
 more. Every word is then drawn uniformly from its list by rejection sampling over
 `secrets` (random mode) or an HMAC-SHA256 stream keyed by the secret (derived mode).
-Entropy is the sum of `log2(list size)` across the slots, and the structures shipped
-here run from 68 to 100 bits.
+Entropy is the sum of `log2(list size)` across the slots. The structures shipped here
+run from 68 to 100 bits, and `--words` builds one of any length on the same terms —
+every slot keeps its full list, so a phrase of N words is worth exactly what those N
+slots carry.
 
 Nouns and verbs are stored in one form and inflected when rendered: `a` becomes `an`
 before a vowel, a noun takes its plural when its determiner is plural, and a verb
