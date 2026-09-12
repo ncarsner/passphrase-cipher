@@ -1,4 +1,5 @@
 import io
+import os
 import sys
 import unittest
 from collections import Counter
@@ -174,12 +175,39 @@ class Grammar(unittest.TestCase):
     def test_impossible_target_falls_back(self):
         self.assertEqual(grammar.eligible_structures(self.pools, 500), grammar.STRUCTURES)
 
-    def test_structure_is_a_function_of_the_date(self):
-        key = "thursday september ten twenty six"
-        self.assertEqual(
-            grammar.structure_for(key, self.pools, 77.5),
-            grammar.structure_for(key, self.pools, 77.5),
-        )
+    def test_a_drawn_structure_is_eligible(self):
+        stream = derive.RandomStream()
+        candidates = grammar.eligible_structures(self.pools, 77.5)
+        for _ in range(50):
+            self.assertIn(grammar.choose_structure(stream, self.pools, 77.5), candidates)
+
+    def test_the_same_stream_draws_the_same_structure(self):
+        context = derive.context_string("thursday september ten twenty six", "mail")
+        first = grammar.choose_structure(derive.KeyStream("hunter2", context), self.pools, 77.5)
+        second = grammar.choose_structure(derive.KeyStream("hunter2", context), self.pools, 77.5)
+        self.assertEqual(first, second)
+
+    def test_a_different_secret_can_draw_a_different_structure(self):
+        context = derive.context_string("thursday september ten twenty six", "mail")
+        drawn = {grammar.choose_structure(derive.KeyStream(f"secret{n}", context),
+                                          self.pools, 77.5) for n in range(40)}
+        self.assertGreater(len(drawn), 1)
+
+    def test_selection_bits_is_the_eligible_count(self):
+        for target in (0, 60, 77.5, 100):
+            count = len(grammar.eligible_structures(self.pools, target))
+            self.assertAlmostEqual(grammar.selection_bits(self.pools, target), log2(count))
+
+    def test_the_structure_is_no_longer_a_function_of_the_date(self):
+        self.assertFalse(hasattr(grammar, "structure_for"),
+                         "a public value must not pick the structure")
+        self.assertNotIn("date_key", [p for p in dir(grammar) if not p.startswith("_")])
+
+    def test_every_structure_is_drawn_over_enough_trials(self):
+        stream = derive.RandomStream()
+        candidates = grammar.eligible_structures(self.pools, 77.5)
+        drawn = {grammar.choose_structure(stream, self.pools, 77.5) for _ in range(2000)}
+        self.assertEqual(len(drawn), len(candidates))
 
     def test_article_agreement(self):
         pair = ("article", "noun")
@@ -1239,3 +1267,97 @@ class DocumentedFigures(unittest.TestCase):
         self.assertIn(f"The article list holds {len(article)} words", self.readme)
         self.assertIn(f"so {len(drawn)} are drawn", self.readme)
         self.assertIn(f"That makes {len(grammar.determiners())} entries", self.readme)
+
+
+class StructureSelection(unittest.TestCase):
+    """The shape is drawn like any other slot, and the date is out of every mode but one."""
+
+    def setUp(self):
+        self.pools = grammar.build_pools()
+
+    def run_cli(self, argv, stdin=None):
+        out, err = io.StringIO(), io.StringIO()
+        stdout, stderr, original = sys.stdout, sys.stderr, sys.stdin
+        sys.stdout, sys.stderr = out, err
+        if stdin is not None:
+            sys.stdin = stdin
+        try:
+            main.main(argv)
+        finally:
+            sys.stdout, sys.stderr, sys.stdin = stdout, stderr, original
+        return out.getvalue(), err.getvalue()
+
+    def rolls_for(self, target_bits=77.5, index=1):
+        lines = []
+        candidates = grammar.eligible_structures(self.pools, target_bits)
+        lines.append(str(index) * dice.dice_needed(len(candidates)))
+        structure = candidates[index - 1]
+        for position, _ in enumerate(structure):
+            pool = grammar.pool_for(structure, position, self.pools)
+            lines.append(str(index) * dice.dice_needed(len(pool)))
+        return io.StringIO("\n".join(lines) + "\n")
+
+    def test_the_reported_entropy_includes_the_selection(self):
+        _, err = self.run_cli([])
+        self.assertIn("drawn in secret, worth 3.32 bits", err)
+
+    def test_words_fixes_the_shape_so_the_selection_is_worth_nothing(self):
+        _, err = self.run_cli(["--words", "13"])
+        self.assertNotIn("drawn in secret", err)
+
+    def test_random_mode_does_not_print_a_date(self):
+        _, err = self.run_cli([])
+        self.assertNotIn("date key", err)
+        self.assertNotIn("offset", err)
+
+    def test_dice_mode_does_not_print_a_date(self):
+        _, err = self.run_cli(["--mode", "dice"], self.rolls_for())
+        self.assertNotIn("date key", err)
+
+    def test_derived_mode_still_prints_the_date(self):
+        os.environ["PASSPHRASE_SECRET"] = "hunter2"
+        try:
+            _, err = self.run_cli(["--mode", "derived", "--label", "mail"])
+        finally:
+            del os.environ["PASSPHRASE_SECRET"]
+        self.assertIn("date key", err)
+        self.assertIn("offset", err)
+
+    def test_derived_mode_is_still_reproducible(self):
+        os.environ["PASSPHRASE_SECRET"] = "hunter2"
+        try:
+            first, _ = self.run_cli(["--mode", "derived", "--label", "mail", "--quiet"])
+            second, _ = self.run_cli(["--mode", "derived", "--label", "mail", "--quiet"])
+            other, _ = self.run_cli(["--mode", "derived", "--label", "bank", "--quiet"])
+        finally:
+            del os.environ["PASSPHRASE_SECRET"]
+        self.assertEqual(first, second)
+        self.assertNotEqual(first, other)
+
+    def test_dice_mode_rolls_the_structure_before_the_words(self):
+        prompts = io.StringIO()
+        structure = main.roll_structure(self.pools, 77.5, prompts, self.rolls_for())
+        self.assertIn("structure: roll", prompts.getvalue())
+        self.assertIn(structure, grammar.eligible_structures(self.pools, 77.5))
+
+    def test_dice_mode_takes_its_shape_off_the_table_not_the_clock(self):
+        candidates = grammar.eligible_structures(self.pools, 77.5)
+        first = main.roll_structure(self.pools, 77.5, io.StringIO(), self.rolls_for(index=1))
+        self.assertEqual(first, candidates[0])
+        out, _ = self.run_cli(["--mode", "dice", "--quiet"], self.rolls_for(index=1))
+        self.assertEqual(len(out.split()), len(candidates[0]))
+
+    def test_a_structure_roll_outside_the_accepted_range_is_re_prompted(self):
+        candidates = grammar.eligible_structures(self.pools, 77.5)
+        count, span, accepted = dice.reach(len(candidates))
+        self.assertLess(accepted, span, "this test needs a list that rerolls")
+        prompts = io.StringIO()
+        rejected = dice.index_to_roll(accepted, count)
+        source = io.StringIO("".join(str(d) for d in rejected) + "\n" + "1" * count + "\n")
+        main.roll_structure(self.pools, 77.5, prompts, source)
+        self.assertIn("roll again", prompts.getvalue())
+
+    def test_the_selection_matches_what_the_cli_reports(self):
+        _, err = self.run_cli([])
+        count = len(grammar.eligible_structures(self.pools, 77.5))
+        self.assertIn(f"1 of {count} eligible", err)

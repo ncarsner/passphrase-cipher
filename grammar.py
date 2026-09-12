@@ -1,4 +1,3 @@
-from hashlib import sha256
 
 from _adjectives import adjective
 from _adverbs import adverb
@@ -343,10 +342,25 @@ def eligible_structures(pools, target_bits):
     return matches or STRUCTURES
 
 
-def structure_for(date_key, pools, target_bits):
-    candidates = eligible_structures(pools, target_bits)
-    digest = sha256(f"structure|{date_key}".encode("utf-8")).digest()
-    return candidates[int.from_bytes(digest, "big") % len(candidates)]
+def choose_structure(stream, pools, target_bits):
+    """Draw the structure from the same source as the words.
+
+    It used to be derived from the date. The date is public, so the structure was
+    public, so an attacker knew which slots were in play and searched only those.
+    Drawn from the secret it costs the reader nothing -- a phrase is regenerated
+    from the secret or read off the page, never recalled by its shape -- and the
+    attacker has to cover every eligible structure instead of one.
+    """
+    return derive.choose(stream, eligible_structures(pools, target_bits))
+
+
+def selection_bits(pools, target_bits):
+    """What choosing the structure in secret is worth: log2 of the eligible count.
+
+    Added to the slot bits it is exactly -log2 of the probability of the phrase:
+    one structure in N, then one word per slot.
+    """
+    return entropy.bits_for([len(eligible_structures(pools, target_bits))])
 
 
 def compose(structure, pools, stream):
