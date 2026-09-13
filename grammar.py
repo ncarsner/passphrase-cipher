@@ -52,6 +52,22 @@ FIRST_PERSON_COPULA = {"be": "am"}
 THIRD_PERSON = ("he", "it", "she")
 # "i" and "you" take the same verb form as a plural subject, except for the copula.
 FIRST = "first"
+FIRST_PERSON_PRONOUN = "i"
+
+# English capitalises the first-person singular pronoun wherever it lands, so the
+# capital is applied when the word is rendered and the entry stays lowercase in
+# the pool.
+#
+# Not stored capitalised, which is how PROPER_SLOTS handles the same kind of fixed
+# capital, and for two reasons. Only one of the seven pronouns takes a capital, so
+# sorting the pool would move "I" ahead of "he" and shift every index after it --
+# and derive.choose indexes into that order, so every derived phrase drawing a
+# pronoun would change. The weekdays avoided this because all seven were
+# capitalised together and sorted the same either way. Storing it would also break
+# the agreement lookup in render, which reads the entry by value: a stored "I"
+# would miss FIRST_PERSON_COPULA, fall through to the plural branch, and print
+# "I are".
+ALWAYS_CAPITAL = {FIRST_PERSON_PRONOUN: "I"}
 
 # Slots that draw from another list rather than one of their own. A bare noun
 # phrase carries no determiner, which is how mass nouns, weekdays and bare
@@ -466,7 +482,10 @@ def render(structure, words):
         elif slot in ("mass", "weekday", "bare_noun"):
             number = SINGULAR
         elif slot == "pronoun":
-            subject = SINGULAR if word in THIRD_PERSON else (FIRST if word == "i" else PLURAL)
+            # Agreement reads the stored form; the capital is applied after it.
+            subject = SINGULAR if word in THIRD_PERSON else (
+                FIRST if word == FIRST_PERSON_PRONOUN else PLURAL)
+            word = ALWAYS_CAPITAL.get(word, word)
         elif slot == "verb":
             word = word if subject != SINGULAR else conjugate(word)
         elif slot == "copula":

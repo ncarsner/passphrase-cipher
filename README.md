@@ -583,6 +583,30 @@ than the marked one. They are stored `Friday` for that reason, the way the compo
 proper nouns are — the capital is fixed by the slot, never drawn, so the list is
 still seven entries and the bit count is unchanged.
 
+### The first person keeps its capital, and stays lowercase in the list
+
+`i` is the other word English capitalises regardless of position. It takes the
+capital in `render` rather than in `_pronouns.py`, which is the opposite of the
+weekdays and deliberate:
+
+```
+And I am calm          capitalised after a conjunction
+If I never lose        after a subordinator
+And it walks           every other pronoun is untouched
+```
+
+`build_pools` sorts each list and `derive.choose` indexes into that order. Only one
+of the seven pronouns takes a capital, so a stored `I` would sort ahead of `he` and
+shift every index after it — rotating every derived phrase that draws a pronoun. The
+weekdays escaped this because all seven were capitalised together and sorted
+identically either way.
+
+A stored `I` would also break agreement. The renderer reads the entry by value to
+decide person, so it would miss `FIRST_PERSON_COPULA`, fall through to the plural
+branch, and print `I are`. Applying the capital after the agreement test is decided
+keeps both correct, and `ALWAYS_CAPITAL` names the rule next to the constants it
+belongs with.
+
 ### Adding words to a cased list
 
 **Never write a capitalised entry into a source list.** The source lists in

@@ -758,6 +758,37 @@ class PronounAgreement(unittest.TestCase):
             rendered = grammar.render(("pronoun", "copula"), [word, "be"])
             self.assertIn(rendered.split()[1], ("am", "is", "are"), rendered)
 
+    def test_the_first_person_pronoun_is_capitalised_away_from_position_zero(self):
+        """Position zero proves nothing -- render capitalises the first word anyway."""
+        self.assertEqual(grammar.render(("conjunction", "pronoun", "copula", "adjective"),
+                                        ["and", "i", "be", "calm"]), "And I am calm")
+        self.assertEqual(grammar.render(("subordinator", "pronoun", "adverb", "verb"),
+                                        ["if", "i", "never", "lose"]), "If I never lose")
+
+    def test_no_other_pronoun_gains_a_capital(self):
+        for word in ("he", "it", "she", "they", "we", "you"):
+            rendered = grammar.render(("conjunction", "pronoun", "verb"), ["and", word, "walk"])
+            self.assertEqual(rendered.split()[1], word, rendered)
+
+    def test_a_repeated_pronoun_keeps_its_capital_and_its_agreement(self):
+        structure = ("pronoun", "copula", "adjective", "conjunction", "=0", "copula", "adjective")
+        words = ["i", "be", "calm", "and", None, "be", "ready"]
+        self.assertEqual(grammar.render(structure, words), "I am calm and I am ready")
+
+    def test_the_capital_is_applied_at_render_not_stored(self):
+        """Storing it would reorder the pool and rotate every phrase drawing a pronoun.
+
+        `derive.choose` indexes into the sorted pool, and "I" sorts ahead of "he".
+        Only one of the seven entries takes a capital, so unlike the weekdays the
+        order would not survive. It would also break the agreement lookup, which
+        reads the stored form: a stored "I" misses FIRST_PERSON_COPULA and prints
+        "I are".
+        """
+        pool = grammar.build_pools()["pronoun"]
+        self.assertEqual(pool, ("he", "i", "it", "she", "they", "we", "you"))
+        self.assertEqual(grammar.build_pools(mixed_case=False)["pronoun"], pool)
+        self.assertEqual(grammar.ALWAYS_CAPITAL[grammar.FIRST_PERSON_PRONOUN], "I")
+
 
 class Baselines(unittest.TestCase):
     def test_every_shape_records_the_phrase_it_came_from(self):
