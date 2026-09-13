@@ -277,7 +277,7 @@ class WordLists(unittest.TestCase):
 
     def test_words_are_lowercase(self):
         for name, words in self.pools.items():
-            if name == "proper":
+            if name in grammar.PROPER_SLOTS:
                 continue
             for word in (w[0] if isinstance(w, tuple) else w for w in words):
                 self.assertEqual(word, word.lower(), f"{name}: {word}")
@@ -454,7 +454,8 @@ class NewSlots(unittest.TestCase):
 
     def test_mass_and_weekday_stay_bare_and_singular(self):
         self.assertEqual(grammar.render(("mass", "verb"), ["carbon", "drift"]), "Carbon drifts")
-        self.assertEqual(grammar.render(("weekday", "verb"), ["tuesday", "arrive"]), "Tuesday arrives")
+        self.assertEqual(grammar.render(("weekday", "verb"), ["Tuesday", "arrive"]), "Tuesday arrives")
+        self.assertEqual(grammar.render(("preposition", "weekday"), ["on", "Tuesday"]), "On Tuesday")
 
     def test_a_mass_subject_takes_a_singular_copula(self):
         self.assertEqual(grammar.render(("mass", "copula"), ["fortune", "be"]), "Fortune is")
@@ -967,8 +968,9 @@ class MixedCase(unittest.TestCase):
                 continue
             self.assertEqual(self.mixed[slot], self.lower[slot], slot)
 
-    def test_weekdays_are_excluded_on_purpose(self):
-        self.assertNotIn("weekday", grammar.CASED)
+    def test_proper_noun_slots_are_excluded_on_purpose(self):
+        for slot in grammar.PROPER_SLOTS:
+            self.assertNotIn(slot, grammar.CASED, slot)
 
     def test_inflection_preserves_a_capital(self):
         self.assertEqual(grammar.pluralize("Child"), "Children")
@@ -1230,9 +1232,9 @@ class SubjectAgreement(unittest.TestCase):
         structure = grammar.SHAPES["aunt"]
         words = [("your", grammar.SINGULAR), "aunt", "plant", "silver", "maple", "in",
                  ("a", grammar.SINGULAR), "corner", "of", ("her", grammar.SINGULAR), "garden",
-                 "on", "tuesday"]
+                 "on", "Tuesday"]
         self.assertEqual(grammar.render(structure, words),
-                         "Your aunt plants silver maples in a corner of her garden on tuesday")
+                         "Your aunt plants silver maples in a corner of her garden on Tuesday")
 
 
 class ClauseSets(unittest.TestCase):
@@ -1260,6 +1262,50 @@ class ClauseSets(unittest.TestCase):
         self.assertIn("Clause structure", source)
         self.assertIn("vessels of fortune are soft-spoken", source)
         self.assertIn('open_subject = True  # see "Clause structure" above', source)
+
+
+class ProperNounSlots(unittest.TestCase):
+    """A proper noun's capital is fixed by the slot, so it is stored, not drawn."""
+
+    def setUp(self):
+        self.pools = grammar.build_pools()
+        self.lower = grammar.build_pools(mixed_case=False)
+
+    def test_every_entry_carries_its_capital(self):
+        """Stored capitalised, though not always on the first letter -- a compound
+        proper noun keeps the determiner English gives it, as in "the Acropolis"."""
+        for slot in grammar.PROPER_SLOTS:
+            for entry in self.lower[slot]:
+                word = entry[0] if isinstance(entry, tuple) else entry
+                self.assertNotEqual(word, word.lower(), f"{slot}: {word}")
+        for entry in self.lower["weekday"]:
+            self.assertTrue(grammar.is_capitalized(entry), entry)
+
+    def test_the_capital_costs_no_bits(self):
+        self.assertEqual(len(self.lower["weekday"]), 7)
+        for slot in grammar.PROPER_SLOTS:
+            self.assertEqual(self.pools[slot], self.lower[slot], slot)
+
+    def test_a_weekday_reads_as_a_weekday_wherever_it_lands(self):
+        structure = grammar.SHAPES["aunt"]
+        words = [("your", grammar.SINGULAR), "aunt", "plant", "silver", "maple", "in",
+                 ("a", grammar.SINGULAR), "corner", "of", ("her", grammar.SINGULAR), "garden",
+                 "on", "Tuesday"]
+        self.assertTrue(grammar.render(structure, words).endswith("on Tuesday"))
+
+    def test_the_date_key_does_not_read_the_wordlist(self):
+        """The key names a weekday too, and the two representations are separate.
+
+        If the key ever sourced its weekday from the pool, recasing the pool would
+        rotate every derived phrase. It builds the name from strftime instead, so
+        the lists can be edited freely.
+        """
+        source = (Path(__file__).resolve().parent.parent / "functions.py").read_text()
+        self.assertNotIn("_weekdays", source)
+        self.assertNotIn("grammar", source)
+        key = functions.date_key(datetime(2026, 9, 8), "day")
+        self.assertIn("tuesday", key.split("|") if "|" in key else key.split())
+        self.assertNotIn("Tuesday", key)
 
 
 class DocumentedFigures(unittest.TestCase):

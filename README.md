@@ -567,6 +567,9 @@ normalised 104.9 bits (very strong) if the receiving system normalises text
 
 Use `--lowercase` against a system known to normalize. It draws content words in one
 case and reports the one honest figure rather than a number the system will discard.
+A proper noun still prints its capital under `--lowercase`, because that capital was
+never one of the bits: it is fixed by the slot, so folding it away costs nothing and
+keeping it costs nothing either. The flag drops the drawn case, not every capital.
 
 Every claim elsewhere in this README — the comparison against random passwords, the
 rotation windows — is stated at the **normalized floor**, the entropy that survives
@@ -576,7 +579,9 @@ Function words are never cased. A capitalised `The` in the middle of a phrase re
 as an error rather than a feature, and four determiners and two prepositions would
 add six bits that make the phrase harder to trust. Weekdays are excluded too: they
 are proper nouns already, so a lowercase `friday` would be the odd variant rather
-than the marked one.
+than the marked one. They are stored `Friday` for that reason, the way the compound
+proper nouns are — the capital is fixed by the slot, never drawn, so the list is
+still seven entries and the bit count is unchanged.
 
 ### Adding words to a cased list
 
@@ -645,6 +650,10 @@ lowercase `grand cayman` would be the odd variant rather than the marked one, wh
 is the same reason weekdays are excluded. The list stays at 1296 and four dice, and
 carries no case bit.
 
+Both lists are named in `PROPER_SLOTS`, which is the single place the rule is
+written down: entries stored capitalised, and excluded from `CASED` for that reason.
+A test walks both pools and fails on an entry that lost its capital.
+
 ### Subject agreement, corrected
 
 Adding a slot whose number can be plural exposed a fault that had been in the
@@ -705,7 +714,6 @@ Recorded as issues rather than left in the margins:
 
 | | |
 |---|---|
-| [#11](https://github.com/ncarsner/passphrase-cipher/issues/11) | Weekdays render lowercase |
 | [#12](https://github.com/ncarsner/passphrase-cipher/issues/12) | Past participles — `is lost in college`, `are vacationing` |
 | [#13](https://github.com/ncarsner/passphrase-cipher/issues/13) | Negation — `do not smell` |
 | [#14](https://github.com/ncarsner/passphrase-cipher/issues/14) | Validate a phrase the user chose |
@@ -713,6 +721,8 @@ Recorded as issues rather than left in the margins:
 | [#16](https://github.com/ncarsner/passphrase-cipher/issues/16) | A plural determiner can precede a slot that cannot be plural |
 | [#17](https://github.com/ncarsner/passphrase-cipher/issues/17) | Record where the word lists came from |
 | [#18](https://github.com/ncarsner/passphrase-cipher/issues/18) | Mixed case at 50/50 is visual noise, not distinctiveness |
+| [#25](https://github.com/ncarsner/passphrase-cipher/issues/25) | `--words` reaches only six of the sixteen slots |
+| [#26](https://github.com/ncarsner/passphrase-cipher/issues/26) | `--rotate` offers only day and hour |
 
 Three baselines cannot be reproduced at all, and not for want of grammar. `hope`
 turns on a part-of-speech pun, `camels` on alliteration, `aunt` on narrative. All
