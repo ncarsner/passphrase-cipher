@@ -173,7 +173,8 @@ class Grammar(unittest.TestCase):
             grammar.structure_of_length(grammar.MINIMUM - 1)
 
     def test_impossible_target_falls_back(self):
-        self.assertEqual(grammar.eligible_structures(self.pools, 500), grammar.STRUCTURES)
+        self.assertEqual(grammar.eligible_structures(self.pools, 500),
+                         grammar.candidate_structures())
 
     def test_a_drawn_structure_is_eligible(self):
         stream = derive.RandomStream()
@@ -1288,7 +1289,7 @@ class DocumentedFigures(unittest.TestCase):
 
     def test_the_readme_quotes_the_structure_range(self):
         pools = {"mixed": self.pools, "floor": grammar.build_pools(mixed_case=False)}
-        bits = {name: [grammar.structure_bits(s, p) for s in grammar.STRUCTURES]
+        bits = {name: [grammar.structure_bits(s, p) for s in grammar.candidate_structures()]
                 for name, p in pools.items()}
         self.assertIn(f"run from {min(bits['mixed']):.1f} to {max(bits['mixed']):.1f} bits",
                       self.readme)
@@ -1333,7 +1334,8 @@ class StructureSelection(unittest.TestCase):
 
     def test_the_reported_entropy_includes_the_selection(self):
         _, err = self.run_cli([])
-        self.assertIn("drawn in secret, worth 3.32 bits", err)
+        worth = grammar.selection_bits(self.pools, 77.5)
+        self.assertIn(f"drawn in secret, worth {worth:.2f} bits", err)
 
     def test_words_fixes_the_shape_so_the_selection_is_worth_nothing(self):
         _, err = self.run_cli(["--words", "13"])
@@ -1379,17 +1381,130 @@ class StructureSelection(unittest.TestCase):
         out, _ = self.run_cli(["--mode", "dice", "--quiet"], self.rolls_for(index=1))
         self.assertEqual(len(out.split()), len(candidates[0]))
 
-    def test_a_structure_roll_outside_the_accepted_range_is_re_prompted(self):
-        candidates = grammar.eligible_structures(self.pools, 77.5)
-        count, span, accepted = dice.reach(len(candidates))
+    def test_a_roll_outside_the_accepted_range_is_re_prompted(self):
+        options = self.pools["preposition"]        # 60 entries, 36 of 216 rerolled
+        count, span, accepted = dice.reach(len(options))
         self.assertLess(accepted, span, "this test needs a list that rerolls")
         prompts = io.StringIO()
-        rejected = dice.index_to_roll(accepted, count)
-        source = io.StringIO("".join(str(d) for d in rejected) + "\n" + "1" * count + "\n")
-        main.roll_structure(self.pools, 77.5, prompts, source)
+        rejected = "".join(str(d) for d in dice.index_to_roll(accepted, count))
+        source = io.StringIO(f"{rejected}\n" + "1" * count + "\n")
+        self.assertEqual(main.roll_choice("preposition", options, prompts, source), options[0])
         self.assertIn("roll again", prompts.getvalue())
 
     def test_the_selection_matches_what_the_cli_reports(self):
         _, err = self.run_cli([])
         count = len(grammar.eligible_structures(self.pools, 77.5))
         self.assertIn(f"1 of {count} eligible", err)
+
+
+class ReachableSlots(unittest.TestCase):
+    """Every list the repository carries must be reachable from the command line."""
+
+    def setUp(self):
+        self.pools = grammar.build_pools()
+
+    def test_the_default_draw_reaches_every_slot(self):
+        eligible = grammar.eligible_structures(self.pools, 77.5)
+        used = {slot for structure in eligible for slot in structure
+                if not grammar.repeats(slot)}
+        self.assertEqual(used, set(self.pools),
+                         f"unreachable: {sorted(set(self.pools) - used)}")
+
+    def test_candidates_are_the_structures_plus_the_grown_shapes(self):
+        candidates = grammar.candidate_structures()
+        for structure in grammar.STRUCTURES:
+            self.assertIn(structure, candidates)
+        for name in grammar.SHAPES:
+            self.assertIn(grammar.grow(name), candidates)
+
+    def test_candidates_carry_no_duplicates(self):
+        candidates = grammar.candidate_structures()
+        self.assertEqual(len(set(candidates)), len(candidates))
+
+    def test_candidates_are_stable_across_calls(self):
+        self.assertEqual(grammar.candidate_structures(), grammar.candidate_structures())
+
+    def test_every_candidate_composes_and_renders(self):
+        stream = derive.RandomStream()
+        for structure in grammar.candidate_structures():
+            phrase = grammar.render(structure, grammar.compose(structure, self.pools, stream))
+            self.assertGreaterEqual(len(phrase.split()), len(structure), "-".join(structure))
+            self.assertTrue(phrase[:1].isupper(), phrase)
+
+    def test_a_repeat_slot_is_echoed_rather_than_rolled(self):
+        structure = grammar.SHAPES["answer"]
+        self.assertTrue(any(grammar.repeats(slot) for slot in structure))
+        lines = ["1" * dice.dice_needed(len(grammar.pool_for(structure, index, self.pools)))
+                 for index, slot in enumerate(structure) if not grammar.repeats(slot)]
+        words = main.roll_phrase(structure, self.pools, io.StringIO(),
+                                 io.StringIO("\n".join(lines) + "\n"))
+        self.assertEqual(len(words), len(structure))
+        self.assertEqual(words[5], words[1])
+
+    def test_every_candidate_can_be_rolled_by_hand(self):
+        for structure in grammar.candidate_structures():
+            lines = ["1" * dice.dice_needed(len(grammar.pool_for(structure, index, self.pools)))
+                     for index, slot in enumerate(structure) if not grammar.repeats(slot)]
+            words = main.roll_phrase(structure, self.pools, io.StringIO(),
+                                     io.StringIO("\n".join(lines) + "\n"))
+            self.assertEqual(len(words), len(structure), "-".join(structure))
+
+
+class NamedShapes(unittest.TestCase):
+    def setUp(self):
+        self.pools = grammar.build_pools()
+
+    def run_cli(self, argv):
+        out, err = io.StringIO(), io.StringIO()
+        stdout, stderr = sys.stdout, sys.stderr
+        sys.stdout, sys.stderr = out, err
+        try:
+            main.main(argv)
+        finally:
+            sys.stdout, sys.stderr = stdout, stderr
+        return out.getvalue(), err.getvalue()
+
+    def test_every_shape_is_selectable(self):
+        for name in grammar.SHAPES:
+            out, _ = self.run_cli(["--shape", name, "--quiet"])
+            self.assertGreaterEqual(len(out.split()), len(grammar.grow(name)), name)
+
+    def test_a_named_shape_adds_no_selection_bits(self):
+        _, err = self.run_cli(["--shape", "aunt"])
+        self.assertNotIn("drawn in secret", err)
+
+    def test_the_listing_names_every_shape_and_its_baseline(self):
+        out, _ = self.run_cli(["--shapes"])
+        for name, baseline in grammar.BASELINES.items():
+            self.assertIn(name, out)
+            self.assertIn(baseline, out)
+
+    def test_shape_and_words_together_are_refused(self):
+        with self.assertRaises(SystemExit):
+            self.run_cli(["--shape", "aunt", "--words", "13"])
+
+    def test_an_unknown_shape_is_refused(self):
+        with self.assertRaises(SystemExit):
+            main.parse_args(["--shape", "nonesuch"])
+
+
+class ContentListPurity(unittest.TestCase):
+    """Predicate position is reachable now, so a determiner in these lists shows."""
+
+    DETERMINERS = {"a", "all", "an", "another", "any", "both", "each", "every", "few", "her",
+                   "his", "its", "many", "more", "my", "no", "our", "several", "some", "that",
+                   "the", "their", "these", "this", "those", "your"}
+
+    def setUp(self):
+        self.pools = grammar.build_pools(mixed_case=False)
+
+    def test_no_determiner_sits_in_a_content_list(self):
+        for slot in ("adjective", "adverb", "noun", "verb", "mass"):
+            found = sorted(self.DETERMINERS & set(self.pools[slot]))
+            self.assertEqual(found, [], f"determiners in the {slot} list: {found}")
+
+    def test_the_lists_are_still_dice_clean_after_the_swaps(self):
+        for slot in ("adjective", "adverb"):
+            count, span, accepted = dice.reach(len(self.pools[slot]))
+            self.assertEqual(len(self.pools[slot]), 6 ** 4, slot)
+            self.assertEqual(accepted, span, slot)

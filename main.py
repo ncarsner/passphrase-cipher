@@ -39,6 +39,11 @@ def parse_args(argv=None):
                         help="build a phrase of exactly this many words, instead of letting the "
                         "date pick a shape that meets --bits")
     parser.add_argument("--at", help="ISO timestamp to generate for, instead of now")
+    parser.add_argument("--shape", choices=sorted(grammar.SHAPES),
+                        help="use a named shape, grown to the recall budget, instead of "
+                        "drawing one; see --shapes for what each is worth")
+    parser.add_argument("--shapes", action="store_true",
+                        help="list the named shapes with their measurements and exit")
     parser.add_argument("--lowercase", action="store_true",
                         help="draw content words in lowercase only, for a system that normalises "
                         "text before comparing; costs one bit per content word")
@@ -86,6 +91,10 @@ def roll_phrase(structure, pools, prompts=None, source=None):
     source = source or sys.stdin
     words = []
     for index, slot in enumerate(structure):
+        if grammar.repeats(slot):
+            # An echoed slot draws no word, so there is nothing to roll for it.
+            words.append(words[int(slot[1:])])
+            continue
         pool = grammar.pool_for(structure, index, pools)
         words.append(roll_choice(slot, pool, prompts, source))
     return words
@@ -96,30 +105,48 @@ def generate(structure, pools, stream):
     return grammar.render(structure, words)
 
 
+def list_shapes(pools):
+    print(f"{'shape':<9}{'words':>6}{'chunks':>7}{'bits':>7}  baseline")
+    for name in sorted(grammar.SHAPES, key=lambda n: -grammar.structure_bits(grammar.grow(n), pools)):
+        grown = grammar.grow(name)
+        print(f"{name:<9}{len(grown):>6}{grammar.chunks(grown):>7}"
+              f"{grammar.structure_bits(grown, pools):>7.1f}  {grammar.BASELINES[name]}")
+
+
+def shape_for(args, pools):
+    """The structure to fill, and what choosing it was worth."""
+    if args.words:
+        return grammar.structure_of_length(args.words), 0.0
+    if args.shape:
+        return grammar.grow(args.shape), 0.0
+    return None, grammar.selection_bits(pools, args.bits)
+
+
 def main(argv=None):
     args = parse_args(argv)
     when = datetime.fromisoformat(args.at) if args.at else datetime.now()
 
     pools = grammar.build_pools(mixed_case=not args.lowercase)
+    if args.shapes:
+        return list_shapes(pools)
+    if args.shape and args.words:
+        raise SystemExit("--shape and --words both set the structure; pick one")
     key = functions.date_key(when, args.rotate) if args.mode == "derived" else None
 
-    # The structure is drawn, not derived from the date. Only --words fixes it, and
-    # a fixed shape is worth nothing extra because the reader chose it.
-    chosen = 0.0 if args.words else grammar.selection_bits(pools, args.bits)
+    # The structure is drawn, not derived from the date. --words and --shape fix it
+    # instead, and a fixed shape is worth nothing extra because the reader chose it.
+    fixed, chosen = shape_for(args, pools)
 
     if args.mode == "derived":
         stream = derive.KeyStream(read_secret(), derive.context_string(key, args.label))
-        structure = (grammar.structure_of_length(args.words) if args.words
-                     else grammar.choose_structure(stream, pools, args.bits))
+        structure = fixed or grammar.choose_structure(stream, pools, args.bits)
         phrases = [generate(structure, pools, stream)]
     elif args.mode == "dice":
-        structure = (grammar.structure_of_length(args.words) if args.words
-                     else roll_structure(pools, args.bits))
+        structure = fixed or roll_structure(pools, args.bits)
         phrases = [grammar.render(structure, roll_phrase(structure, pools))]
     else:
         stream = derive.RandomStream()
-        structure = (grammar.structure_of_length(args.words) if args.words
-                     else grammar.choose_structure(stream, pools, args.bits))
+        structure = fixed or grammar.choose_structure(stream, pools, args.bits)
         phrases = [generate(structure, pools, stream) for _ in range(max(1, args.count))]
 
     bits = grammar.structure_bits(structure, pools) + chosen
