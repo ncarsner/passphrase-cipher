@@ -1308,6 +1308,57 @@ class ProperNounSlots(unittest.TestCase):
         self.assertNotIn("Tuesday", key)
 
 
+class DeterminerPlacement(unittest.TestCase):
+    """A determiner forces a number; a bare slot cannot take one.
+
+    `render` pluralises the noun after a plural determiner, so "many" in front of a
+    mass noun asks for a plural that does not exist, and in front of a compound
+    proper noun contradicts the number the entry already carries. Nothing in the
+    renderer refuses it -- the shapes simply never do it. This asserts that, so a
+    shape that gets it wrong fails here instead of rendering "many carbon".
+    """
+
+    def offenders(self, structure):
+        found = []
+        for index, slot in enumerate(structure[:-1]):
+            if slot != "article":
+                continue
+            target = structure[grammar.source_slot(structure, index + 1)]
+            if target in grammar.BARE:
+                found.append((index, target))
+        return found
+
+    def assertNoDeterminedBareSlot(self, label, structure):
+        self.assertEqual(self.offenders(structure), [], f"{label}: {' '.join(structure)}")
+
+    def test_the_shipped_shapes_keep_their_bare_slots_bare(self):
+        for name, structure in grammar.SHAPES.items():
+            self.assertNoDeterminedBareSlot(name, structure)
+
+    def test_growing_a_shape_never_puts_a_determiner_before_a_bare_slot(self):
+        for name in grammar.SHAPES:
+            for budget in range(1, grammar.RECALL_BUDGET + 4):
+                self.assertNoDeterminedBareSlot(f"{name}@{budget}", grammar.grow(name, budget))
+
+    def test_every_structure_the_generator_may_draw(self):
+        for index, structure in enumerate(grammar.candidate_structures()):
+            self.assertNoDeterminedBareSlot(f"candidate {index}", structure)
+
+    def test_every_length_the_cli_will_build(self):
+        for length in range(grammar.MINIMUM, 25):
+            self.assertNoDeterminedBareSlot(f"--words {length}",
+                                            grammar.structure_of_length(length))
+
+    def test_the_check_would_catch_a_bad_shape(self):
+        self.assertEqual(self.offenders(("article", "mass", "verb")), [(0, "mass")])
+        self.assertEqual(self.offenders(("mass", "verb", "article", "=0")), [(2, "mass")])
+        self.assertEqual(self.offenders(("article", "noun", "verb")), [])
+
+    def test_the_constraint_is_documented_where_it_is_implemented(self):
+        source = (Path(__file__).resolve().parent.parent / "grammar.py").read_text()
+        self.assertIn("BARE is a promise to the renderer", source)
+
+
 class DocumentedFigures(unittest.TestCase):
     """The README quotes list sizes, dice counts and reroll rates. They drift."""
 

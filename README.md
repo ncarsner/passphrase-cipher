@@ -681,6 +681,26 @@ fault survived. A test asserts the sets do not overlap, that every noun-bearing 
 is classified, and that the only slots left outside are the four that cannot bear on
 agreement at all.
 
+### A determiner never precedes a bare slot
+
+The same class of fault, found by looking for the rest of it. A determiner carries the
+number it forces, and `render` pluralises the noun after it. A bare slot has no plural
+to give: `many carbon` is ungrammatical, and a `these` in front of a compound proper
+noun contradicts the number the entry already carries. The renderer would produce
+either without complaint.
+
+No shape does it, which is the only reason neither has been seen. That is an accident
+of the shapes shipped today, not a property of the generator, so it is now asserted
+instead of assumed: a test walks every shipped shape, every shape grown to any budget,
+every structure the generator may draw, and every `--words` length from 2 to 24, and
+fails on an `article` immediately before a member of `BARE`. Repeats are followed back
+to the slot that drew the word, so `article` then `=0` pointing at a mass noun is
+caught too.
+
+A bad shape should be fixed, not papered over, so the renderer deliberately does not
+correct it — the test is the guard rail, and it fires at build time rather than in
+somebody's passphrase.
+
 ### Validating a phrase the user chose
 
 Not built. The pieces are in place for it — the pools are addressable, `structure_bits`
@@ -718,7 +738,6 @@ Recorded as issues rather than left in the margins:
 | [#13](https://github.com/ncarsner/passphrase-cipher/issues/13) | Negation — `do not smell` |
 | [#14](https://github.com/ncarsner/passphrase-cipher/issues/14) | Validate a phrase the user chose |
 | [#15](https://github.com/ncarsner/passphrase-cipher/issues/15) | Satisfy composition policies with a random affix |
-| [#16](https://github.com/ncarsner/passphrase-cipher/issues/16) | A plural determiner can precede a slot that cannot be plural |
 | [#17](https://github.com/ncarsner/passphrase-cipher/issues/17) | Record where the word lists came from |
 | [#18](https://github.com/ncarsner/passphrase-cipher/issues/18) | Mixed case at 50/50 is visual noise, not distinctiveness |
 | [#25](https://github.com/ncarsner/passphrase-cipher/issues/25) | `--words` reaches only six of the sixteen slots |

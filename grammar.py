@@ -59,6 +59,15 @@ FIRST = "first"
 SLOT_SOURCE = {"bare_noun": "noun", "bare_plural": "noun", "imperative": "verb"}
 BARE = ("mass", "weekday", "bare_noun", "bare_plural", "proper")
 
+# BARE is a promise to the renderer, and a constraint on every structure. A
+# determiner carries the number it forces and `render` pluralises the noun after
+# it, so a plural determiner in front of a bare slot asks for a plural the slot
+# cannot give: "many carbon", or a "these" contradicting the number a compound
+# proper noun already carries. No shape places one there today, which is the only
+# reason the fault has never been seen. A test over every structure the generator
+# can build holds the line, so a new shape that gets it wrong fails the build
+# rather than quietly rendering nonsense.
+
 # Slots whose entries are stored capitalised. They are proper nouns, so English
 # fixes the capital and the dice never choose it -- which is also why they are
 # excluded from CASED below: there is no unmarked lowercase form to pair them
