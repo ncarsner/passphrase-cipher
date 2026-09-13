@@ -32,10 +32,10 @@ class SpelledValues(unittest.TestCase):
 
 
 class DateKey(unittest.TestCase):
-    def test_offset_follows_hour(self):
-        self.assertEqual(functions.get_offset(datetime(2026, 9, 10, 0)), 0)
-        self.assertEqual(functions.get_offset(datetime(2026, 9, 10, 1)), 1)
-        self.assertEqual(functions.get_offset(datetime(2026, 9, 10, 2)), -1)
+    def test_the_key_names_the_day_it_was_made(self):
+        when = datetime(2026, 9, 10, 14, 30)
+        self.assertIn("thursday", functions.date_key(when))
+        self.assertIn("ten", functions.date_key(when))
 
     def test_key_is_stable_for_a_moment(self):
         when = datetime(2026, 9, 10, 14, 30)
@@ -568,18 +568,52 @@ class Entropy(unittest.TestCase):
         self.assertEqual(entropy.strength(200), "excessive")
 
 
-class OffsetDay(unittest.TestCase):
-    def test_the_hour_picks_the_day(self):
-        for hour, shift in ((0, 0), (1, 1), (2, -1), (3, 0), (14, -1), (23, -1)):
-            when = datetime(2026, 9, 10, hour, 30)
-            self.assertEqual(functions.get_offset(when), shift, hour)
-            self.assertEqual(functions.get_offset_date(when).day, 10 + shift, hour)
+class RotationGranularity(unittest.TestCase):
+    """A day is a day. The hour used to shift the date and it no longer does."""
 
-    def test_the_key_follows_the_offset_day(self):
-        same = functions.date_key(datetime(2026, 9, 10, 0, 30))
-        ahead = functions.date_key(datetime(2026, 9, 10, 1, 30))
-        behind = functions.date_key(datetime(2026, 9, 10, 2, 30))
-        self.assertEqual(len({same, ahead, behind}), 3)
+    DAY = datetime(2026, 9, 10)
+
+    def test_day_granularity_gives_one_key_for_the_whole_day(self):
+        keys = {functions.date_key(self.DAY.replace(hour=hour), "day") for hour in range(24)}
+        self.assertEqual(len(keys), 1, keys)
+
+    def test_hour_granularity_gives_one_key_an_hour(self):
+        keys = {functions.date_key(self.DAY.replace(hour=hour), "hour") for hour in range(24)}
+        self.assertEqual(len(keys), 24)
+
+    def test_the_key_never_names_a_neighbouring_day(self):
+        for hour in range(24):
+            key = functions.date_key(self.DAY.replace(hour=hour), "day")
+            self.assertIn("thursday", key, hour)
+            self.assertNotIn("wednesday", key, hour)
+            self.assertNotIn("friday", key, hour)
+
+    def test_consecutive_days_give_consecutive_keys(self):
+        first = functions.date_key(self.DAY, "day")
+        second = functions.date_key(self.DAY.replace(day=11), "day")
+        self.assertNotEqual(first, second)
+        self.assertIn("ten", first)
+        self.assertIn("eleven", second)
+
+    def test_the_offset_is_gone(self):
+        for name in ("get_offset", "get_offset_date"):
+            self.assertFalse(hasattr(functions, name), f"{name} still exists")
+
+    def test_a_derived_phrase_holds_still_for_a_day(self):
+        pools = grammar.build_pools()
+        phrases = set()
+        for hour in range(24):
+            key = functions.date_key(self.DAY.replace(hour=hour), "day")
+            stream = derive.KeyStream("hunter2", derive.context_string(key, "mail"))
+            structure = grammar.choose_structure(stream, pools, 77.5)
+            phrases.add(grammar.render(structure, grammar.compose(structure, pools, stream)))
+        self.assertEqual(len(phrases), 1, f"{len(phrases)} phrases in one day")
+
+    def test_the_context_version_records_the_break(self):
+        self.assertEqual(derive.CONTEXT_VERSION, 2)
+        self.assertTrue(derive.context_string("a key", "mail").startswith("2|"))
+        self.assertNotEqual(derive.context_string("a key", "mail", version=1),
+                            derive.context_string("a key", "mail"))
 
 
 class Cli(unittest.TestCase):
@@ -1308,7 +1342,6 @@ class StructureSelection(unittest.TestCase):
     def test_random_mode_does_not_print_a_date(self):
         _, err = self.run_cli([])
         self.assertNotIn("date key", err)
-        self.assertNotIn("offset", err)
 
     def test_dice_mode_does_not_print_a_date(self):
         _, err = self.run_cli(["--mode", "dice"], self.rolls_for())
@@ -1321,7 +1354,6 @@ class StructureSelection(unittest.TestCase):
         finally:
             del os.environ["PASSPHRASE_SECRET"]
         self.assertIn("date key", err)
-        self.assertIn("offset", err)
 
     def test_derived_mode_is_still_reproducible(self):
         os.environ["PASSPHRASE_SECRET"] = "hunter2"

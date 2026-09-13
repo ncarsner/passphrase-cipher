@@ -34,7 +34,13 @@ class KeyStream:
         return chunk
 
 
-def context_string(date_key, label, version=1):
+# Bumped when the scheme changes what a key means. Version 2 dropped the offset
+# day, so every phrase derived under version 1 is unreachable from here -- this is
+# a record of the break, not a way back across it.
+CONTEXT_VERSION = 2
+
+
+def context_string(date_key, label, version=CONTEXT_VERSION):
     return f"{version}|{date_key}|{label}"
 
 
