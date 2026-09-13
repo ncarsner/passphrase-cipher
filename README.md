@@ -567,6 +567,9 @@ normalised 104.9 bits (very strong) if the receiving system normalises text
 
 Use `--lowercase` against a system known to normalize. It draws content words in one
 case and reports the one honest figure rather than a number the system will discard.
+A proper noun still prints its capital under `--lowercase`, because that capital was
+never one of the bits: it is fixed by the slot, so folding it away costs nothing and
+keeping it costs nothing either. The flag drops the drawn case, not every capital.
 
 Every claim elsewhere in this README — the comparison against random passwords, the
 rotation windows — is stated at the **normalized floor**, the entropy that survives
@@ -576,7 +579,9 @@ Function words are never cased. A capitalised `The` in the middle of a phrase re
 as an error rather than a feature, and four determiners and two prepositions would
 add six bits that make the phrase harder to trust. Weekdays are excluded too: they
 are proper nouns already, so a lowercase `friday` would be the odd variant rather
-than the marked one.
+than the marked one. They are stored `Friday` for that reason, the way the compound
+proper nouns are — the capital is fixed by the slot, never drawn, so the list is
+still seven entries and the bit count is unchanged.
 
 ### Adding words to a cased list
 
@@ -645,6 +650,10 @@ lowercase `grand cayman` would be the odd variant rather than the marked one, wh
 is the same reason weekdays are excluded. The list stays at 1296 and four dice, and
 carries no case bit.
 
+Both lists are named in `PROPER_SLOTS`, which is the single place the rule is
+written down: entries stored capitalised, and excluded from `CASED` for that reason.
+A test walks both pools and fails on an entry that lost its capital.
+
 ### Subject agreement, corrected
 
 Adding a slot whose number can be plural exposed a fault that had been in the
@@ -671,6 +680,26 @@ agreement will be wrong without failing anything, which is exactly how the mass-
 fault survived. A test asserts the sets do not overlap, that every noun-bearing slot
 is classified, and that the only slots left outside are the four that cannot bear on
 agreement at all.
+
+### A determiner never precedes a bare slot
+
+The same class of fault, found by looking for the rest of it. A determiner carries the
+number it forces, and `render` pluralises the noun after it. A bare slot has no plural
+to give: `many carbon` is ungrammatical, and a `these` in front of a compound proper
+noun contradicts the number the entry already carries. The renderer would produce
+either without complaint.
+
+No shape does it, which is the only reason neither has been seen. That is an accident
+of the shapes shipped today, not a property of the generator, so it is now asserted
+instead of assumed: a test walks every shipped shape, every shape grown to any budget,
+every structure the generator may draw, and every `--words` length from 2 to 24, and
+fails on an `article` immediately before a member of `BARE`. Repeats are followed back
+to the slot that drew the word, so `article` then `=0` pointing at a mass noun is
+caught too.
+
+A bad shape should be fixed, not papered over, so the renderer deliberately does not
+correct it — the test is the guard rail, and it fires at build time rather than in
+somebody's passphrase.
 
 ### Validating a phrase the user chose
 
@@ -705,14 +734,14 @@ Recorded as issues rather than left in the margins:
 
 | | |
 |---|---|
-| [#11](https://github.com/ncarsner/passphrase-cipher/issues/11) | Weekdays render lowercase |
 | [#12](https://github.com/ncarsner/passphrase-cipher/issues/12) | Past participles — `is lost in college`, `are vacationing` |
 | [#13](https://github.com/ncarsner/passphrase-cipher/issues/13) | Negation — `do not smell` |
 | [#14](https://github.com/ncarsner/passphrase-cipher/issues/14) | Validate a phrase the user chose |
 | [#15](https://github.com/ncarsner/passphrase-cipher/issues/15) | Satisfy composition policies with a random affix |
-| [#16](https://github.com/ncarsner/passphrase-cipher/issues/16) | A plural determiner can precede a slot that cannot be plural |
 | [#17](https://github.com/ncarsner/passphrase-cipher/issues/17) | Record where the word lists came from |
 | [#18](https://github.com/ncarsner/passphrase-cipher/issues/18) | Mixed case at 50/50 is visual noise, not distinctiveness |
+| [#25](https://github.com/ncarsner/passphrase-cipher/issues/25) | `--words` reaches only six of the sixteen slots |
+| [#26](https://github.com/ncarsner/passphrase-cipher/issues/26) | `--rotate` offers only day and hour |
 
 Three baselines cannot be reproduced at all, and not for want of grammar. `hope`
 turns on a part-of-speech pun, `camels` on alliteration, `aunt` on narrative. All

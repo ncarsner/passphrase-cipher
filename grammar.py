@@ -59,6 +59,21 @@ FIRST = "first"
 SLOT_SOURCE = {"bare_noun": "noun", "bare_plural": "noun", "imperative": "verb"}
 BARE = ("mass", "weekday", "bare_noun", "bare_plural", "proper")
 
+# BARE is a promise to the renderer, and a constraint on every structure. A
+# determiner carries the number it forces and `render` pluralises the noun after
+# it, so a plural determiner in front of a bare slot asks for a plural the slot
+# cannot give: "many carbon", or a "these" contradicting the number a compound
+# proper noun already carries. No shape places one there today, which is the only
+# reason the fault has never been seen. A test over every structure the generator
+# can build holds the line, so a new shape that gets it wrong fails the build
+# rather than quietly rendering nonsense.
+
+# Slots whose entries are stored capitalised. They are proper nouns, so English
+# fixes the capital and the dice never choose it -- which is also why they are
+# excluded from CASED below: there is no unmarked lowercase form to pair them
+# with, and a drawn capital is only worth a bit when it could have been absent.
+PROPER_SLOTS = ("proper", "weekday")
+
 # A slot written "=3" repeats whatever was rendered at position 3. It draws no
 # word, so it carries no entropy and adds no chunk — the reader already holds
 # that word. The connective slots around it are still rolled fresh.
@@ -177,8 +192,8 @@ CHUNKED = ("noun", "verb", "adjective", "adverb", "mass", "weekday", "bare_noun"
 # why it is lost outright to a system that normalises text before comparing. Use
 # --lowercase against such a system: the bits were never there to lose.
 #
-# Weekdays are excluded. They are proper nouns whose natural form is already
-# capitalised, so a lowercase variant would be the odd one rather than the marked one.
+# PROPER_SLOTS are excluded. Their natural form is already capitalised and stored
+# that way, so a lowercase variant would be the odd one rather than the marked one.
 CASED = ("noun", "verb", "adjective", "adverb", "mass", "bare_noun", "bare_plural",
          "imperative")
 
