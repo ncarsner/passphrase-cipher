@@ -90,40 +90,51 @@ the richest. Building from constituents is also what keeps a determiner away fro
 bare slot: an article only ever appears inside a unit that supplies its own noun.
 
 Two rules bound it. Chunks may not exceed one per two words plus one, which is what
-the old mapping spent, so a longer phrase is never harder to remember than it was.
-And each length is asked to show one slot the richest arrangement would otherwise
-pass over — a bare noun, an imperative, a mass noun, a pronoun, a clause opened by a
-conjunction. Every one of those is free at the length it is asked for: the best
-phrase of that length containing it is still worth at least what the old mapping
-built.
+the old mapping spent, so no length is harder to remember than it was — with one
+exception at the far end, below. And each length is asked to show one slot the
+richest arrangement would otherwise pass over: a bare noun, an imperative, a mass
+noun, a pronoun, a proper noun, a clause opened by a conjunction or a subordinator.
+Every one of those is free at the length it is asked for, which is measured rather
+than assumed — the best phrase of that length containing it is still worth at least
+what the old mapping built. That is why the cheap slots sit at the long lengths: a
+copula is three bits where a content word is eleven, and only a long phrase has the
+slack to seat one and still come out ahead.
 
-The result is more bits at every length, and never more chunks at any of them:
+The result is more bits at every length, and the same recall cost at all but one:
 
-| `--words` | was | now | |
-|---|---|---|---|
-| 6 | 55.7 | 56.4 | |
-| 8 | 73.0 | 73.4 | |
-| 10 | 89.5 | 90.9 | |
-| 13 | 111.9 | 114.1 | recommended |
-| 16 | 140.5 | 142.7 | |
-| 20 | 174.2 | 174.3 | |
-| 24 | 208.0 | 208.7 | |
+| `--words` | was | now | chunks | |
+|---|---|---|---|---|
+| 6 | 55.7 | 56.4 | 4 | |
+| 8 | 73.0 | 73.4 | 5 | |
+| 10 | 89.5 | 90.9 | 6 | |
+| 13 | 111.9 | 114.1 | 7 | recommended |
+| 16 | 140.5 | 140.9 | 9 | |
+| 20 | 174.2 | 174.3 | 11 | |
+| 24 | 208.0 | 208.6 | 14 | one chunk more than before |
 
-Fourteen of the sixteen slots are reachable from some `--words N`. The two that are
-not are left out for different reasons, and neither is an oversight.
+All sixteen slots are reachable from some `--words N`. Two of them needed more than
+the planner to get there, and both are worth explaining.
 
-A **weekday** is priced out. Seven entries is 2.81 bits and it spends a whole chunk
-to carry them, against 11.34 for any content slot, so it loses to every alternative
-at every length — by 4.8 bits even where it comes closest. Showing one would mean
-taking bits off a phrase to pay for it.
+A **proper noun** cannot be counted on sight. 852 of the 1296 entries are more than
+one word — `the Democratic Republic of the Congo` is six — so a phrase cannot be
+planned to a length without knowing which kind it will draw. A slot written
+`proper*1` draws only the 444 names that render as one word, which makes the count
+knowable, and gives up nothing that was there: the phrase still draws one name, from
+the part of the list that fits. Wider names are not offered because they could never
+win — 655 two-word names are 9.36 bits for two words, against 8.79 for one and 11.34
+for any content word, so every extra word of a name is a worse trade than the word it
+displaces. The compound names stay reachable through the named shapes and the default
+draw, which promise bits rather than a count and can spend three words on a name
+freely.
 
-A **proper noun** cannot keep the promise. 852 of the 1296 entries are more than one
-word, and `Abbey Road Studios` is three, so a phrase holding one comes out longer
-than the length that was asked for. `--words` means exactly N words; every other slot
-draws a single word, and a phrase of N slots is N words.
-
-Both stay reachable through the named shapes and the default draw, which promise bits
-rather than a length. A phrase ending `on tuesday` is what the `aunt` shape is for.
+A **weekday** cannot pay its way. Seven entries is 2.81 bits and it spends a whole
+chunk to carry them, so at the ceiling every length is better off without one, by 4.8
+bits even where it comes closest. Given one chunk more it turns positive: the word the
+bare weekday frees buys a content slot worth more than the weekday gave up. So
+exactly one length spends that chunk — the longest `--words` builds — and it still
+comes out ahead of what the old mapping built there. Every other length keeps the
+recall cost it always had. A weekday belongs in a phrase that ends `on tuesday`, and
+at twenty-four words there is room for one.
 
 
 ## Rotation

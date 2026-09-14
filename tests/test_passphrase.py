@@ -152,9 +152,9 @@ class Grammar(unittest.TestCase):
     def test_any_length_builds_a_sentence(self):
         for length in range(grammar.MINIMUM, 25):
             structure = grammar.structure_of_length(length)
-            self.assertEqual(len(structure), length)
+            self.assertEqual(grammar.word_count(structure), length)
             for slot in structure:
-                self.assertIn(slot, self.pools)
+                self.assertIn(grammar.base_slot(slot), self.pools)
 
     def test_every_built_structure_has_a_subject_before_its_predicate(self):
         """An imperative is the one exception: it is a sentence with the subject left out.
@@ -171,7 +171,7 @@ class Grammar(unittest.TestCase):
                           if slot in ("verb", "copula")]
             self.assertTrue(predicates, f"--words {length}")
             subjects = [index for index, slot in enumerate(structure)
-                        if slot in grammar.NOMINAL or slot == "pronoun"]
+                        if grammar.base_slot(slot) in grammar.NOMINAL or slot == "pronoun"]
             self.assertTrue(subjects, f"--words {length}")
             self.assertLess(subjects[0], predicates[0], f"--words {length}")
 
@@ -184,7 +184,8 @@ class Grammar(unittest.TestCase):
         """
         for length in range(grammar.MINIMUM, 25):
             structure = grammar.structure_of_length(length)
-            free = sum(entropy.bits_for([len(self.pools[s])]) for s in structure)
+            free = sum(entropy.bits_for([len(grammar.drawn_from(s, self.pools))])
+                       for s in structure)
             given_up = free - grammar.structure_bits(structure, self.pools)
             self.assertAlmostEqual(given_up, 1.0 if structure[0] in grammar.CASED else 0.0,
                                    msg=f"--words {length}")
@@ -1118,7 +1119,8 @@ class SentenceCase(unittest.TestCase):
             structure = grammar.structure_of_length(words)
             if structure[0] in grammar.CASED:
                 continue
-            naive = entropy.bits_for([len(self.pools[s]) for s in structure if not grammar.repeats(s)])
+            naive = entropy.bits_for([len(grammar.drawn_from(s, self.pools))
+                                      for s in structure if not grammar.repeats(s)])
             self.assertAlmostEqual(grammar.structure_bits(structure, self.pools), naive, places=9,
                                    msg=f"--words {words}")
 
@@ -1126,7 +1128,8 @@ class SentenceCase(unittest.TestCase):
         for name, structure in grammar.SHAPES.items():
             if structure[0] not in grammar.CASED:
                 continue
-            naive = entropy.bits_for([len(self.pools[s]) for s in structure if not grammar.repeats(s)])
+            naive = entropy.bits_for([len(grammar.drawn_from(s, self.pools))
+                                      for s in structure if not grammar.repeats(s)])
             self.assertAlmostEqual(grammar.structure_bits(structure, self.pools), naive - 1,
                                    places=9, msg=name)
 
@@ -1378,7 +1381,7 @@ class DeterminerPlacement(unittest.TestCase):
         for index, slot in enumerate(structure[:-1]):
             if slot != "article":
                 continue
-            target = structure[grammar.source_slot(structure, index + 1)]
+            target = grammar.base_slot(structure[grammar.source_slot(structure, index + 1)])
             if target in grammar.BARE:
                 found.append((index, target))
         return found
@@ -1451,10 +1454,12 @@ class DocumentedFigures(unittest.TestCase):
     def test_the_readme_quotes_what_planning_gained(self):
         """The was/now table in "How a length is planned"."""
         was = {6: 55.7, 8: 73.0, 10: 89.5, 13: 111.9, 16: 140.5, 20: 174.2, 24: 208.0}
-        note = {13: " recommended"}
+        note = {13: " recommended", 24: " one chunk more than before"}
         for words, before in was.items():
-            now = grammar.structure_bits(grammar.structure_of_length(words), self.pools)
-            row = f"| {words} | {before} | {now:.1f} |{note.get(words, '')} |"
+            structure = grammar.structure_of_length(words)
+            now = grammar.structure_bits(structure, self.pools)
+            row = (f"| {words} | {before} | {now:.1f} | {grammar.chunks(structure)} |"
+                   f"{note.get(words, '')} |")
             self.assertIn(row, self.readme, row)
 
     def test_the_readme_counts_the_compound_proper_nouns(self):
@@ -1605,8 +1610,20 @@ class PlannedLengths(unittest.TestCase):
     def test_no_length_costs_the_reader_more_than_it_did(self):
         """Bits bought with extra content words are bits the reader pays to recall."""
         for length, (_, before) in self.BEFORE.items():
+            if length == grammar.WEEKDAY_LENGTH:
+                continue  # the one length that spends a chunk more, on purpose
             structure = grammar.structure_of_length(length)
             self.assertLessEqual(grammar.chunks(structure), before, f"--words {length}")
+
+    def test_exactly_one_length_costs_a_chunk_more_than_it_did(self):
+        """And it is the one that seats a weekday. Nothing else moved."""
+        dearer = [length for length, (_, before) in self.BEFORE.items()
+                  if grammar.chunks(grammar.structure_of_length(length)) > before]
+        self.assertEqual(dearer, [grammar.WEEKDAY_LENGTH])
+        structure = grammar.structure_of_length(grammar.WEEKDAY_LENGTH)
+        self.assertIn("weekday", structure)
+        self.assertEqual(grammar.chunks(structure),
+                         self.BEFORE[grammar.WEEKDAY_LENGTH][1] + 1)
 
     def test_the_ceiling_binds_every_planned_length(self):
         for length in range(grammar.PLANNED, 25):
@@ -1615,8 +1632,9 @@ class PlannedLengths(unittest.TestCase):
 
     def test_the_slot_a_length_is_asked_to_show_is_shown(self):
         for length in range(grammar.PLANNED, 25):
-            self.assertIn(grammar.shown_slot(length),
-                          grammar.structure_of_length(length), f"--words {length}")
+            drawn = {grammar.base_slot(slot)
+                     for slot in grammar.structure_of_length(length)}
+            self.assertIn(grammar.shown_slot(length), drawn, f"--words {length}")
 
     def test_the_short_lengths_are_written_out_rather_than_planned(self):
         for length, structure in grammar.SHORTEST.items():
@@ -1637,20 +1655,38 @@ class PlannedLengths(unittest.TestCase):
                                      io.StringIO("\n".join(lines) + "\n"))
             self.assertEqual(len(words), length, "-".join(structure))
 
-    def test_the_two_slots_it_never_builds_are_left_out_on_purpose(self):
-        """A weekday is priced out; a proper noun cannot keep the length promise.
+    def test_a_width_changes_the_draw_and_nothing_else(self):
+        """The renderer reads the list a slot draws from, not how the slot was spelled.
 
-        Seven weekdays are 2.81 bits for a whole chunk, against 11.34 for any
-        content slot, so a weekday loses to every alternative at every length. Most
-        proper nouns are more than one word, so a phrase holding one comes out
-        longer than the length that was asked for.
+        A width narrows which names are in play. It must not change the grammar, so a
+        widthed proper noun still carries its own number to the verb after it.
         """
-        built = {slot for length in range(grammar.MINIMUM, 25)
-                 for slot in grammar.structure_of_length(length)}
-        self.assertEqual(sorted(set(self.pools) - built), ["proper", "weekday"])
-        self.assertLess(len(self.pools["weekday"]), len(self.pools["mass"]))
-        compound = [word for word, _ in self.pools["proper"] if " " in word]
-        self.assertGreater(len(compound), len(self.pools["proper"]) // 2)
+        singular = grammar.render(("proper*1", "verb"), [("Nairobi", grammar.SINGULAR), "sing"])
+        plural = grammar.render(("proper*1", "verb"), [("Alps", grammar.PLURAL), "sing"])
+        self.assertEqual(singular, "Nairobi sings")
+        self.assertEqual(plural, "Alps sing")
+        self.assertEqual(grammar.base_slot("proper*1"), "proper")
+        self.assertEqual(grammar.slot_width("proper*1"), 1)
+        self.assertEqual(grammar.slot_width("verb"), 1)
+        self.assertEqual(grammar.chunks(("proper*1", "verb")), 2)
+
+    def test_a_proper_noun_is_drawn_at_a_width_the_length_can_count(self):
+        """The slot is reachable because the draw is narrowed, not because it is padded.
+
+        A phrase cannot be planned to a length without knowing how many words the
+        name in it will take, and 852 of the 1296 entries are more than one word. The
+        width in the slot makes that knowable; the phrase still draws one name.
+        """
+        widths = {slot for length in range(grammar.MINIMUM, 25)
+                  for slot in grammar.structure_of_length(length)
+                  if grammar.base_slot(slot) == "proper"}
+        self.assertTrue(widths)
+        for slot in widths:
+            pool = grammar.drawn_from(slot, self.pools)
+            self.assertTrue(pool, slot)
+            for name, _ in pool:
+                self.assertEqual(len(name.split()), grammar.slot_width(slot), name)
+            self.assertLess(len(pool), len(self.pools["proper"]))
 
 
 class ReachableSlots(unittest.TestCase):
@@ -1666,12 +1702,11 @@ class ReachableSlots(unittest.TestCase):
         self.assertEqual(used, set(self.pools),
                          f"unreachable: {sorted(set(self.pools) - used)}")
 
-    def test_words_reaches_every_slot_it_can_hold(self):
-        built = {slot for length in range(grammar.MINIMUM, 25)
+    def test_words_reaches_every_slot(self):
+        built = {grammar.base_slot(slot) for length in range(grammar.MINIMUM, 25)
                  for slot in grammar.structure_of_length(length)}
-        expected = set(self.pools) - {"proper", "weekday"}
-        self.assertEqual(built, expected,
-                         f"unreachable from --words: {sorted(expected - built)}")
+        self.assertEqual(built, set(self.pools),
+                         f"unreachable from --words: {sorted(set(self.pools) - built)}")
 
     def test_candidates_are_the_structures_plus_the_grown_shapes(self):
         candidates = grammar.candidate_structures()

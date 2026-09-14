@@ -97,6 +97,34 @@ PROPER_SLOTS = ("proper", "weekday")
 # that word. The connective slots around it are still rolled fresh.
 REPEAT = "="
 
+# A slot written "proper*2" draws only the proper nouns that render as two words.
+# The list is one draw whatever the width -- "Abu Dhabi" is one name, not two -- but
+# --words promises a count, and a phrase cannot be planned to a length without
+# knowing how many words the name in it will take. Fixing the width makes that
+# knowable, and gives up nothing that was there: the phrase still draws one proper
+# noun, from the part of the list that fits the count it was asked for.
+WIDTH = "*"
+
+# Widths worth planning with, which is one of them. A name is worth what its part of
+# the list is worth, and that part has to pay for every word it spends: 444 one-word
+# names are 8.79 bits for one word, while the 655 two-word names are 9.36 bits for
+# two, and a content word is 11.34 for one. So every wider name is a worse trade than
+# the width below it at the same length, and the planner would never take one. The
+# compound names stay reachable through the named shapes and the default draw, which
+# promise bits rather than a count and can spend a word on "Abu Dhabi" freely.
+PROPER_WIDTHS = (1,)
+
+
+def base_slot(slot):
+    """The list a slot draws from, whatever width it was asked for."""
+    return slot.split(WIDTH)[0]
+
+
+def slot_width(slot):
+    """How many words a slot renders as. One, unless it says otherwise."""
+    _, marked, width = slot.partition(WIDTH)
+    return int(width) if marked else 1
+
 STRUCTURES = (
     ("article", "adjective", "noun", "verb", "preposition", "article", "adjective", "noun"),
     ("article", "noun", "verb", "adverb", "preposition", "article", "adjective", "noun"),
@@ -127,7 +155,7 @@ STRUCTURES = (
 BARE_NOMINALS = (
     ("bare_plural",), ("mass",),
     ("adjective", "bare_plural"), ("adjective", "mass"),
-)
+) + tuple((f"proper{WIDTH}{width}",) for width in PROPER_WIDTHS)
 DETERMINED_NOMINALS = (("article", "noun"), ("article", "adjective", "noun"))
 NOMINALS = BARE_NOMINALS + DETERMINED_NOMINALS
 
@@ -188,42 +216,46 @@ def chunk_ceiling(length):
     so the planner is held to what the length-to-template mapping it replaces
     already spent. Without the ceiling it buys bits with content words the reader
     has to carry, which is not a trade the reader agreed to.
+
+    One length is allowed a chunk more, and it is the only one. See WEEKDAY_LENGTH.
     """
-    return length // 2 + 1
+    return length // 2 + 1 + (1 if length == WEEKDAY_LENGTH else 0)
 
 
 # A length is asked to show one slot the richest arrangement would otherwise pass
 # over. Left to itself the planner spends every word on the largest lists, and ten
-# of the sixteen slots are unreachable from --words -- the fault this fixes. Each
-# entry is measured: the best phrase of that length containing that slot is worth
-# at least what the plain structure of that length was, so showing it is free.
-SHOWS_SHORT = ("bare_noun", "bare_plural", "imperative")
-SHOWS_LONG = ("mass", "pronoun", "conjunction", "copula", "subordinator")
-LONG_ENOUGH = 17
-
-# Two slots are in neither table, and in no phrase --words builds.
+# of the sixteen slots are unreachable from --words -- the fault this fixes.
 #
-# "weekday" is priced out. Seven entries is 2.81 bits for a whole chunk, against
-# 11.34 for any content slot, so it loses to every alternative at every length --
-# by 4.8 bits even where it comes closest. Showing it would mean taking bits off a
-# phrase to pay for it.
-#
-# "proper" cannot keep the promise. 852 of the 1296 entries are more than one word
-# -- "Abbey Road Studios" is three -- so a slot holding one renders a phrase longer
-# than the length that was asked for, and --words means exactly N words. The other
-# slots draw single words and a phrase of N slots is N words.
-#
-# Both stay reachable through the named shapes and the default draw, which promise
-# bits rather than a length, and are where a compound proper noun and a phrase
-# ending "on tuesday" belong.
+# Every entry is measured rather than chosen for symmetry: the best phrase of that
+# length containing that slot is worth at least what the plain structure of the same
+# length was, so showing it costs the phrase nothing. That is why the cheap slots sit
+# at the long lengths. A copula or a conjunction is three bits where a content word
+# is eleven, and only a long phrase has the slack to seat one and still come out
+# ahead.
+SHOWS = {
+    6: "bare_noun", 7: "bare_plural", 8: "imperative", 9: "bare_noun",
+    10: "bare_plural", 11: "imperative", 12: "bare_noun", 13: "bare_plural",
+    14: "proper", 15: "imperative", 16: "proper", 17: "mass", 18: "pronoun",
+    19: "conjunction", 20: "copula", 21: "subordinator", 22: "proper", 23: "mass",
+    24: "weekday",
+}
 
+# The weekday is the one slot that cannot pay its way. Seven entries is 2.81 bits
+# and it spends a whole chunk to carry them, against 11.34 for any content slot, so
+# at the ceiling every length is better off without one -- by 4.8 bits even where it
+# comes closest. Given one chunk more than the ceiling it turns positive, because the
+# freed word buys a content slot worth more than the weekday gave up.
+#
+# So exactly one length spends that chunk, and it is the longest --words builds. The
+# phrase still comes out ahead of what the old mapping built at that length, and
+# every other length keeps the recall cost it always had. A weekday belongs in a
+# phrase that ends "on tuesday", and at twenty-four words there is room for one.
+WEEKDAY_LENGTH = max(SHOWS)
 
+# Past the table the planner is left to itself. Nothing is unreachable up there that
+# is not reachable below, so a requirement would only cost bits.
 def shown_slot(length):
-    if length < PLANNED:
-        return None
-    if length < LONG_ENOUGH:
-        return SHOWS_SHORT[(length - PLANNED) % len(SHOWS_SHORT)]
-    return SHOWS_LONG[(length - LONG_ENOUGH) % len(SHOWS_LONG)]
+    return SHOWS.get(length)
 
 
 @lru_cache(maxsize=None)
@@ -234,12 +266,13 @@ def _measured(units, initial=False):
     for unit in units:
         sizes = []
         for index, slot in enumerate(unit):
-            size = len(pools[slot])
-            if initial and index == 0 and slot in CASED:
+            size = len(drawn_from(slot, pools))
+            if initial and index == 0 and base_slot(slot) in CASED:
                 # The sentence capital hides a drawn one, so the pool halves.
                 size //= 2
             sizes.append(size)
-        measured.append((unit, len(unit), chunks(unit), entropy.bits_for(sizes)))
+        measured.append((unit, sum(slot_width(slot) for slot in unit), chunks(unit),
+                         entropy.bits_for(sizes), frozenset(base_slot(s) for s in unit)))
     return tuple(measured)
 
 
@@ -254,11 +287,11 @@ def _best_tail(words, budget, wanted, shown):
     if not words:
         return (0.0, ()) if shown else None
     best = None
-    for unit, size, spent, worth in _measured(TAIL_UNITS):
+    for unit, size, spent, worth, shows in _measured(TAIL_UNITS):
         if size > words or spent > budget:
             continue
         rest = _best_tail(words - size, budget - spent, wanted,
-                          shown or wanted in unit)
+                          shown or wanted in shows)
         if rest is None:
             continue
         if best is None or worth + rest[0] > best[0]:
@@ -283,10 +316,11 @@ def structure_of_length(length):
     wanted = shown_slot(length)
     budget = chunk_ceiling(length)
     best = None
-    for unit, size, spent, worth in _measured(HEAD_UNITS, initial=True):
+    for unit, size, spent, worth, shows in _measured(HEAD_UNITS, initial=True):
         if size > length or spent > budget:
             continue
-        rest = _best_tail(length - size, budget - spent, wanted, wanted in unit)
+        rest = _best_tail(length - size, budget - spent, wanted,
+                          wanted is None or wanted in shows)
         if rest is None:
             continue
         if best is None or worth + rest[0] > best[0]:
@@ -422,7 +456,7 @@ def initial_pool(slot, pool):
     Every structure the CLI builds starts with a determiner, which is not a cased
     slot, so in practice the sentence capital costs nothing.
     """
-    if slot not in CASED:
+    if base_slot(slot) not in CASED:
         return pool
     return tuple(sorted({lower_first(word) for word in pool}))
 
@@ -431,8 +465,29 @@ def repeats(slot):
     return slot.startswith(REPEAT)
 
 
+@lru_cache(maxsize=None)
+def _of_width(pool, width):
+    """The entries of a pool that render as exactly `width` words.
+
+    Only the proper nouns are ever asked: every other list holds single words, and
+    the entries here are (name, number) pairs, so the name is what gets counted.
+    """
+    return tuple(entry for entry in pool if len(entry[0].split()) == width)
+
+
+def drawn_from(slot, pools):
+    """The list a slot draws from, narrowed to its width when it names one."""
+    pool = pools[base_slot(slot)]
+    return _of_width(pool, slot_width(slot)) if WIDTH in slot else pool
+
+
 def chunks(structure):
-    return sum(1 for slot in structure if slot in CHUNKED)
+    return sum(1 for slot in structure if base_slot(slot) in CHUNKED)
+
+
+def word_count(structure):
+    """Words a structure renders as, which is its length only if every slot is one."""
+    return sum(slot_width(slot) for slot in structure)
 
 
 def grow(name, budget=RECALL_BUDGET):
@@ -493,7 +548,8 @@ def build_pools(mixed_case=True):
 
 def pool_for(structure, index, pools):
     slot = structure[index]
-    return initial_pool(slot, pools[slot]) if index == 0 else pools[slot]
+    pool = drawn_from(slot, pools)
+    return initial_pool(slot, pool) if index == 0 else pool
 
 
 def structure_bits(structure, pools):
@@ -602,6 +658,9 @@ def render(structure, words):
         if repeats(slot):
             index = source_slot(structure, index)
             slot = structure[index]
+        # A width is a promise about the draw, not about the grammar, so everything
+        # below reads the list the slot draws from rather than how it was spelled.
+        slot = base_slot(slot)
         word = words[index]
         if slot == "article":
             word, number = word
