@@ -62,17 +62,68 @@ longest phrase you can bear to type.
 
 | `--words` | chunks | bits | strength | |
 |---|---|---|---|---|
-| 8 | 5 | 67.9 | adequate | short of diceware parity |
-| 10 | 6 | 83.5 | strong | |
-| 12 | 7 | 99.7 | strong | budget reached |
-| **13** | **7** | **104.9** | **very strong** | **budget spent, recommended** |
-| 14 | 8 | 115.2 | very strong | over budget for most readers |
-| 17 | 9 | 136.6 | excessive | the outer edge of seven plus two |
+| 8 | 5 | 69.4 | adequate | short of diceware parity |
+| 10 | 6 | 84.9 | strong | |
+| 12 | 7 | 101.2 | very strong | budget reached |
+| **13** | **7** | **107.1** | **very strong** | **budget spent, recommended** |
+| 14 | 8 | 118.2 | very strong | over budget for most readers |
+| 17 | 9 | 137.0 | excessive | the outer edge of seven plus two |
 
 `--words 13` is the setting to reach for. It is the longest phrase that still costs
 seven chunks, and the fourteenth word is where the cost starts being paid in memory
 rather than in connective tissue. Below eight words the phrase is not worth
 memorising; above seventeen nobody will.
+
+### How a length is planned
+
+`--words N` used to map a length to one arrangement, built from a determiner, a
+subject, a verb and as many prepositional phrases as the length allowed. That
+mapping knew six of the sixteen slots, so a phrase of an exact length could never
+hold a mass noun, a copula or an imperative, however long it ran.
+
+It is a planner now. The same length can be spent on determiners or on content, and
+the two are not worth the same: a determiner is 5.17 bits and a content word 11.34,
+so a bare noun phrase that carries no determiner frees a word for something worth
+twice as much. The planner builds from whole constituents — a noun phrase, a
+predicate, a trailing phrase — measures every arrangement of the length, and keeps
+the richest. Building from constituents is also what keeps a determiner away from a
+bare slot: an article only ever appears inside a unit that supplies its own noun.
+
+Two rules bound it. Chunks may not exceed one per two words plus one, which is what
+the old mapping spent, so a longer phrase is never harder to remember than it was.
+And each length is asked to show one slot the richest arrangement would otherwise
+pass over — a bare noun, an imperative, a mass noun, a pronoun, a clause opened by a
+conjunction. Every one of those is free at the length it is asked for: the best
+phrase of that length containing it is still worth at least what the old mapping
+built.
+
+The result is more bits at every length, and never more chunks at any of them:
+
+| `--words` | was | now | |
+|---|---|---|---|
+| 6 | 55.7 | 56.4 | |
+| 8 | 73.0 | 73.4 | |
+| 10 | 89.5 | 90.9 | |
+| 13 | 111.9 | 114.1 | recommended |
+| 16 | 140.5 | 142.7 | |
+| 20 | 174.2 | 174.3 | |
+| 24 | 208.0 | 208.7 | |
+
+Fourteen of the sixteen slots are reachable from some `--words N`. The two that are
+not are left out for different reasons, and neither is an oversight.
+
+A **weekday** is priced out. Seven entries is 2.81 bits and it spends a whole chunk
+to carry them, against 11.34 for any content slot, so it loses to every alternative
+at every length — by 4.8 bits even where it comes closest. Showing one would mean
+taking bits off a phrase to pay for it.
+
+A **proper noun** cannot keep the promise. 852 of the 1296 entries are more than one
+word, and `Abbey Road Studios` is three, so a phrase holding one comes out longer
+than the length that was asked for. `--words` means exactly N words; every other slot
+draws a single word, and a phrase of N slots is N words.
+
+Both stay reachable through the named shapes and the default draw, which promise bits
+rather than a length. A phrase ending `on tuesday` is what the `aunt` shape is for.
 
 
 ## Rotation
@@ -121,8 +172,10 @@ Every word is then drawn uniformly from its list by rejection sampling over
 `secrets` (random mode) or an HMAC-SHA256 stream keyed by the secret (derived mode).
 Entropy is the sum of `log2(list size)` across the slots. The candidate structures
 run from 44.2 to 144.8 bits, or 42.2 to 138.8 at the normalized floor, and `--words`
-builds one of any length on the same terms — every slot keeps its full list, so a
-phrase of N words is worth exactly what those N slots carry.
+builds one of any length on the same terms. Every slot keeps its full list, so a
+phrase of N words is worth what those N slots carry, less the one bit a phrase gives
+up when it opens on a content word rather than a determiner — the sentence capital
+hides a drawn one, so that slot draws a single case.
 
 Nouns and verbs are stored in one form and inflected when rendered: `a` becomes `an`
 before a vowel, a noun takes its plural when its determiner is plural, and a verb
@@ -380,17 +433,17 @@ space, not by widening it.
 
 | setting | bits | chunks | equivalent |
 |---|---|---|---|
-| `--words 6` | 51.7 | 4 | 7.9 random characters |
-| `--words 8` | 67.9 | 5 | 10.3 random characters |
-| `--words 10` | 83.5 | 6 | 12.7 random characters |
-| `--words 12` | 99.7 | 7 | 15.2 random characters |
-| **`--words 13`** | **104.9** | **7** | **16.0 random characters** |
-| `--words 16` | 131.5 | 9 | 20.0 random characters |
+| `--words 6` | 52.4 | 4 | 8.0 random characters |
+| `--words 8` | 69.4 | 5 | 10.6 random characters |
+| `--words 10` | 84.9 | 6 | 12.9 random characters |
+| `--words 12` | 101.2 | 7 | 15.4 random characters |
+| **`--words 13`** | **107.1** | **7** | **16.3 random characters** |
+| `--words 16` | 133.7 | 9 | 20.3 random characters |
 
-`--words 13` is a 16-character uniformly random password to within a fifth of a bit,
-and it is a sentence rather than sixteen characters of line noise. That is the whole
-claim of the system, stated as a number: **the same entropy, at seven chunks of
-memory instead of sixteen unrelated symbols.**
+`--words 13` clears a 16-character uniformly random password by two bits, and it is a
+sentence rather than sixteen characters of line noise. That is the whole claim of the
+system, stated as a number: **more entropy, at seven chunks of memory instead of
+sixteen unrelated symbols.**
 
 ### Rotation windows
 
@@ -409,14 +462,14 @@ and it is a property of the secret, not of the calendar:
 
 | length | bits | chunks | outlasts |
 |---|---|---|---|
-| `--words 6` | 51.7 | 4 | 1.0 hours |
-| `--words 7` | 57.6 | 4 | 2.5 days |
-| `--words 8` | 67.9 | 5 | 9.0 years |
-| `--words 9` | 73.1 | 5 | 324 years |
-| `--words 10` | 83.5 | 6 | 420,325 years |
+| `--words 6` | 52.4 | 4 | 1.7 hours |
+| `--words 7` | 58.3 | 4 | 4.2 days |
+| `--words 8` | 69.4 | 5 | 25 years |
+| `--words 9` | 74.6 | 5 | 901 years |
+| `--words 10` | 84.9 | 6 | 1,167,568 years |
 
 One character is 6.57 bits, so it multiplies the window by 95. One word is worth
-between 5.2 and 10.3 bits depending on whether the slot it lands in is a content
+between 3.3 and 11.1 bits depending on whether the slot it lands in is a content
 word or connective tissue. Either way the window moves by orders of magnitude per
 increment, which is why so few lengths sit anywhere near a policy calendar.
 
@@ -432,15 +485,16 @@ Windows chosen to bracket the transitions rather than to match a policy calendar
 | 10 characters | holds | holds | holds | holds | holds | holds | gone |
 | 11 characters | holds | holds | holds | holds | holds | holds | holds |
 | 12 characters | holds | holds | holds | holds | holds | holds | holds |
-| `--words 6` | edge | gone | gone | gone | gone | gone | gone |
+| `--words 6` | holds | gone | gone | gone | gone | gone | gone |
 | `--words 7` | holds | holds | gone | gone | gone | gone | gone |
-| `--words 8` | holds | holds | holds | holds | holds | holds | edge |
+| `--words 8` | holds | holds | holds | holds | holds | holds | holds |
 | `--words 9` | holds | holds | holds | holds | holds | holds | holds |
 | `--words 10` | holds | holds | holds | holds | holds | holds | holds |
 
 `edge` marks a verdict within half a bit of the window, too close to assert in either
-direction. Nine characters against a one-week rotation is 0.06 bits of margin; six
-words against one hour is 0.02.
+direction. Nine characters against a one-week rotation is 0.06 bits of margin, and it
+is the only verdict left that close: six words against one hour now clears by 0.76,
+and eight words against ten years by 1.32.
 
 Reading down the columns, only four of the seven windows change anything:
 
@@ -452,7 +506,7 @@ Reading down the columns, only four of the seven windows change anything:
 | 30 days | 9 characters |
 | 90 days | nothing |
 | 1 year | nothing |
-| 10 years | 10 characters, `--words 8` |
+| 10 years | 10 characters |
 
 **Nothing at all changes between 30 days and one year.** A 30-day window reaches
 2^61.2 and a one-year window reaches 2^64.8, and no length in the table falls in
@@ -764,7 +818,6 @@ Recorded as issues rather than left in the margins:
 | [#15](https://github.com/ncarsner/passphrase-cipher/issues/15) | Satisfy composition policies with a random affix |
 | [#17](https://github.com/ncarsner/passphrase-cipher/issues/17) | Record where the word lists came from |
 | [#18](https://github.com/ncarsner/passphrase-cipher/issues/18) | Mixed case at 50/50 is visual noise, not distinctiveness |
-| [#25](https://github.com/ncarsner/passphrase-cipher/issues/25) | `--words` reaches only six of the sixteen slots |
 | [#26](https://github.com/ncarsner/passphrase-cipher/issues/26) | `--rotate` offers only day and hour |
 
 Three baselines cannot be reproduced at all, and not for want of grammar. `hope`
