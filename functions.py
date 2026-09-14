@@ -31,7 +31,7 @@ value_map = {
     90: "ninety",
 }
 
-GRANULARITIES = ("day", "hour")
+GRANULARITIES = ("week", "day", "hour")
 
 
 def spelled_out_value(value):
@@ -52,6 +52,30 @@ def get_hour(when=None):
     return hour
 
 
+def iso_week_parts(moment):
+    """The ISO year and week of a moment, and the two-digit year to name it by.
+
+    A week is the one cadence whose name cannot be read off the calendar date. Its
+    days straddle two months most months of the year and two years once, so a key
+    built from the month and the day of the month would change inside a week and
+    repeat across years. ISO numbering settles it: a week belongs to the year holding
+    its Thursday, so the last days of December can carry the next year's week one and
+    the first days of January the previous year's week fifty-two or fifty-three.
+
+    The year that comes back is therefore the ISO year, which is not always the year
+    printed on the calendar, and that is the point -- the pair has to stay fixed for
+    all seven days or the key is not a week key.
+
+    Two digits of year is the horizon: a week key names a distinct week for ninety-nine
+    years and repeats after a hundred. The day key lasts four times longer, because
+    naming the weekday pins it to the Gregorian cycle and a weekday only returns to the
+    same date every four hundred years. A week key has no weekday to name -- naming one
+    would move it inside the week -- so it runs out sooner, and that is the price.
+    """
+    year, week, _ = moment.isocalendar()
+    return week, year % 100
+
+
 def join_date_parts(*args):
     return " ".join(map(str, args))
 
@@ -59,15 +83,25 @@ def join_date_parts(*args):
 def date_key(when=None, granularity="day"):
     """The key for a moment, at the granularity asked for and no finer.
 
-    The date used to be shifted a day either way by the hour -- hour % 3 chose
-    today, tomorrow or yesterday -- which meant "day" granularity produced three
-    keys a day, and a phrase regenerated an hour later was a different phrase.
-    The shift carried no entropy, since the hour is as public as the date, and it
-    served a mnemonic scheme that no longer exists. It is gone.
+    The cadence is the flag and nothing else. A week key names its week, a day key
+    its day, an hour key its hour, and no key moves for anything finer than the one
+    it was asked for.
+
+    That is a rule this learned the hard way. The date used to be shifted a day
+    either way by the hour -- hour % 3 chose today, tomorrow or yesterday -- so
+    "day" produced three keys a day, and a phrase regenerated an hour later was a
+    different phrase. The shift carried no entropy, since the hour is as public as
+    the date, and it served a mnemonic scheme that no longer exists. It is gone, and
+    the cadence a caller gets is the one they can read in the flag they passed.
     """
     if granularity not in GRANULARITIES:
         raise ValueError(f"unknown granularity: {granularity}")
     moment = when or datetime.now()
+    if granularity == "week":
+        # A week names nothing below itself: no weekday, no month, no day of the
+        # month. Any of those would move the key inside the week it is naming.
+        week, year = iso_week_parts(moment)
+        return join_date_parts("week", spelled_out_value(week), spelled_out_value(year))
     parts = [
         moment.strftime("%A").lower(),
         moment.strftime("%B").lower(),

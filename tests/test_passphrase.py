@@ -3,7 +3,8 @@ import os
 import sys
 import unittest
 from collections import Counter
-from datetime import datetime
+from contextlib import redirect_stdout
+from datetime import datetime, timedelta
 from math import log2
 from pathlib import Path
 
@@ -638,6 +639,185 @@ class RotationGranularity(unittest.TestCase):
         self.assertTrue(derive.context_string("a key", "mail").startswith("2|"))
         self.assertNotEqual(derive.context_string("a key", "mail", version=1),
                             derive.context_string("a key", "mail"))
+
+
+class WeeklyRotation(unittest.TestCase):
+    """A week key names its week and nothing inside it.
+
+    The days of a week straddle two months most months and two years once, so the
+    key is built from the ISO week and the ISO year rather than from the calendar
+    date. These tests are mostly about that boundary, which is where a week key
+    built the obvious way goes wrong.
+    """
+
+    MONDAY = datetime(2026, 9, 14)  # ISO 2026-W38
+
+    # A key is used from the day it is generated onward, so the scans below run
+    # forward from today rather than back from a fixed epoch. Anchoring them to an
+    # epoch would have tested years that have already happened and stopped short of
+    # the ones the cadence will actually be used in.
+    HORIZON = 99
+
+    def forward_days(self, years):
+        start = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+        for step in range(int(365.2425 * years)):
+            yield start + timedelta(days=step)
+
+    def test_week_is_offered(self):
+        self.assertIn("week", functions.GRANULARITIES)
+
+    def test_one_key_for_the_whole_week(self):
+        keys = {functions.date_key(self.MONDAY + timedelta(days=day, hours=hour), "week")
+                for day in range(7) for hour in (0, 11, 23)}
+        self.assertEqual(len(keys), 1, keys)
+
+    def test_the_key_turns_over_on_monday(self):
+        sunday = functions.date_key(self.MONDAY + timedelta(days=6), "week")
+        monday = functions.date_key(self.MONDAY + timedelta(days=7), "week")
+        self.assertEqual(functions.date_key(self.MONDAY, "week"), sunday)
+        self.assertNotEqual(sunday, monday)
+
+    def test_the_key_names_nothing_below_the_week(self):
+        """A weekday, a month or a day of the month would move it inside its week."""
+        key = functions.date_key(self.MONDAY, "week")
+        for day in ("monday", "sunday", "thursday"):
+            self.assertNotIn(day, key)
+        for month in ("september", "august", "october"):
+            self.assertNotIn(month, key)
+
+    def test_a_week_that_straddles_the_year_keeps_one_key(self):
+        """2026-W53 runs from 28 December into 3 January, and is one week."""
+        straddling = datetime(2026, 12, 28)
+        keys = {functions.date_key(straddling + timedelta(days=day), "week")
+                for day in range(7)}
+        self.assertEqual(keys, {"week fifty three twenty six"})
+        self.assertEqual(functions.date_key(datetime(2027, 1, 4), "week"),
+                         "week one twenty seven")
+
+    def test_the_iso_year_is_not_always_the_printed_year(self):
+        """New Year's Day 2027 belongs to week fifty-three of 2026, and says so."""
+        new_year = datetime(2027, 1, 1)
+        self.assertIn("twenty six", functions.date_key(new_year, "week"))
+        self.assertIn("twenty seven", functions.date_key(new_year, "day"))
+
+    def test_every_week_number_ahead_of_us_can_be_spelled(self):
+        """ISO weeks reach fifty-three; spelled_out_value stops at ninety-nine."""
+        for week in range(1, 54):
+            self.assertTrue(functions.spelled_out_value(week))
+        ahead = {moment.isocalendar()[1] for moment in self.forward_days(self.HORIZON)}
+        self.assertEqual(min(ahead), 1)
+        self.assertEqual(max(ahead), 53)
+        for week in ahead:
+            self.assertTrue(functions.spelled_out_value(week), week)
+
+    def test_every_week_from_today_on_gets_its_own_key(self):
+        """The identity is the full ISO year, so a century repeat can fail this.
+
+        Comparing against a truncated year would make the check circular: the key is
+        built from the truncated year, so of course it agrees with itself. The test
+        is only worth running if it can catch the scheme running out.
+        """
+        by_key = {}
+        for moment in self.forward_days(self.HORIZON):
+            iso = moment.isocalendar()
+            identity = (iso[0], iso[1])
+            key = functions.date_key(moment, "week")
+            self.assertEqual(by_key.setdefault(key, identity), identity, key)
+        self.assertEqual(len(by_key), len(set(by_key.values())))
+
+    def test_the_century_is_the_horizon_and_it_is_asserted(self):
+        """Two digits of year has to run out, and this is where. Not before ninety-nine
+        years, and inside a hundred and one, which brackets it at a century."""
+        seen, repeated = {}, None
+        for moment in self.forward_days(101):
+            iso = moment.isocalendar()
+            identity = (iso[0], iso[1])
+            key = functions.date_key(moment, "week")
+            if seen.setdefault(key, identity) != identity:
+                repeated = (key, seen[key], identity)
+                break
+        self.assertIsNotNone(repeated, "a two-digit year must repeat inside 101 years")
+        _, first, again = repeated
+        self.assertEqual(again[0] - first[0], 100)
+
+    def test_the_day_key_outlives_the_week_key(self):
+        """Which is the price of a week key, and worth stating rather than assuming.
+
+        A day key names its weekday, and the Gregorian calendar only puts a weekday
+        back on the same date every four hundred years. A week key has no weekday to
+        name -- naming one would move it inside the week -- so two digits of year is
+        all it has, and it runs out four times sooner.
+        """
+        seen = {}
+        for moment in self.forward_days(120):
+            identity = (moment.year, moment.month, moment.day)
+            key = functions.date_key(moment, "day")
+            self.assertEqual(seen.setdefault(key, identity), identity,
+                             f"the day key repeated at {moment.date()}")
+
+    def test_a_derived_phrase_holds_still_for_a_week(self):
+        pools = grammar.build_pools()
+        phrases = set()
+        for day in range(7):
+            key = functions.date_key(self.MONDAY + timedelta(days=day), "week")
+            stream = derive.KeyStream("hunter2", derive.context_string(key, "mail"))
+            structure = grammar.choose_structure(stream, pools, 77.5)
+            phrases.add(grammar.render(structure, grammar.compose(structure, pools, stream)))
+        self.assertEqual(len(phrases), 1, f"{len(phrases)} phrases in one week")
+
+    def test_the_cadence_is_the_flag_and_nothing_else(self):
+        moment = self.MONDAY.replace(hour=15)
+        keys = [functions.date_key(moment, g) for g in functions.GRANULARITIES]
+        self.assertEqual(len(set(keys)), len(functions.GRANULARITIES))
+
+    def run_derived(self, at, rotate):
+        from contextlib import redirect_stdout
+        backup = main.os.environ.get(main.SECRET_ENV)
+        main.os.environ[main.SECRET_ENV] = "hunter2"
+        buffer = io.StringIO()
+        try:
+            with redirect_stdout(buffer):
+                main.main(["--mode", "derived", "--label", "mail", "--rotate", rotate,
+                           "--at", at, "--quiet"])
+        finally:
+            if backup is None:
+                del main.os.environ[main.SECRET_ENV]
+            else:
+                main.os.environ[main.SECRET_ENV] = backup
+        return buffer.getvalue().strip()
+
+    def test_the_cli_takes_the_flag_and_holds_the_phrase_for_a_week(self):
+        days = [self.run_derived((self.MONDAY + timedelta(days=day)).isoformat(), "week")
+                for day in range(7)]
+        self.assertTrue(days[0])
+        self.assertEqual(len(set(days)), 1, days)
+        nextweek = self.run_derived((self.MONDAY + timedelta(days=7)).isoformat(), "week")
+        self.assertNotEqual(days[0], nextweek)
+
+    def test_the_cli_reports_the_week_key_it_used(self):
+        from contextlib import redirect_stderr
+        backup = main.os.environ.get(main.SECRET_ENV)
+        main.os.environ[main.SECRET_ENV] = "hunter2"
+        errors = io.StringIO()
+        try:
+            with redirect_stderr(errors), redirect_stdout(io.StringIO()):
+                main.main(["--mode", "derived", "--rotate", "week",
+                           "--at", self.MONDAY.isoformat()])
+        finally:
+            if backup is None:
+                del main.os.environ[main.SECRET_ENV]
+            else:
+                main.os.environ[main.SECRET_ENV] = backup
+        self.assertIn(f"date key   {functions.date_key(self.MONDAY, 'week')}",
+                      errors.getvalue())
+
+    def test_adding_week_left_the_other_cadences_alone(self):
+        """The keys day and hour produce are the ones they already produced."""
+        moment = datetime(2026, 9, 10, 14)
+        self.assertEqual(functions.date_key(moment, "day"),
+                         "thursday september ten twenty six")
+        self.assertEqual(functions.date_key(moment, "hour"),
+                         "thursday september ten twenty six two pm")
 
 
 class Cli(unittest.TestCase):
@@ -1460,6 +1640,20 @@ class DocumentedFigures(unittest.TestCase):
             now = grammar.structure_bits(structure, self.pools)
             row = (f"| {words} | {before} | {now:.1f} | {grammar.chunks(structure)} |"
                    f"{note.get(words, '')} |")
+            self.assertIn(row, self.readme, row)
+
+    def test_the_readme_quotes_the_week_key_boundary(self):
+        """The table in Rotation, where a week key and a day key disagree on the year."""
+        rows = (
+            (datetime(2026, 12, 28), "Mon 28 Dec 2026", "december, twenty eight"),
+            (datetime(2027, 1, 1), "Fri 1 Jan 2027", "january, one"),
+            (datetime(2027, 1, 4), "Mon 4 Jan 2027", "january, four"),
+        )
+        for moment, label, day_parts in rows:
+            week = functions.date_key(moment, "week")
+            day = functions.date_key(moment, "day")
+            year = day.split()[-2:]
+            row = f"| {label} | {day_parts}, {' '.join(year)} | {week} |"
             self.assertIn(row, self.readme, row)
 
     def test_the_readme_counts_the_compound_proper_nouns(self):
