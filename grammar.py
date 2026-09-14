@@ -1,4 +1,6 @@
 
+from functools import lru_cache
+
 from _adjectives import adjective
 from _adverbs import adverb
 from _articles import article
@@ -95,6 +97,34 @@ PROPER_SLOTS = ("proper", "weekday")
 # that word. The connective slots around it are still rolled fresh.
 REPEAT = "="
 
+# A slot written "proper*2" draws only the proper nouns that render as two words.
+# The list is one draw whatever the width -- "Abu Dhabi" is one name, not two -- but
+# --words promises a count, and a phrase cannot be planned to a length without
+# knowing how many words the name in it will take. Fixing the width makes that
+# knowable, and gives up nothing that was there: the phrase still draws one proper
+# noun, from the part of the list that fits the count it was asked for.
+WIDTH = "*"
+
+# Widths worth planning with, which is one of them. A name is worth what its part of
+# the list is worth, and that part has to pay for every word it spends: 444 one-word
+# names are 8.79 bits for one word, while the 655 two-word names are 9.36 bits for
+# two, and a content word is 11.34 for one. So every wider name is a worse trade than
+# the width below it at the same length, and the planner would never take one. The
+# compound names stay reachable through the named shapes and the default draw, which
+# promise bits rather than a count and can spend a word on "Abu Dhabi" freely.
+PROPER_WIDTHS = (1,)
+
+
+def base_slot(slot):
+    """The list a slot draws from, whatever width it was asked for."""
+    return slot.split(WIDTH)[0]
+
+
+def slot_width(slot):
+    """How many words a slot renders as. One, unless it says otherwise."""
+    _, marked, width = slot.partition(WIDTH)
+    return int(width) if marked else 1
+
 STRUCTURES = (
     ("article", "adjective", "noun", "verb", "preposition", "article", "adjective", "noun"),
     ("article", "noun", "verb", "adverb", "preposition", "article", "adjective", "noun"),
@@ -112,54 +142,192 @@ STRUCTURES = (
 )
 
 
-SUBJECT = ("article", "adjective", "noun")
-CORE = SUBJECT + ("verb",)
-OBJECT_SHORT = ("article", "noun")
-OBJECT_LONG = ("article", "adjective", "noun")
-PHRASE_SHORT = ("preposition", "article", "noun")
-PHRASE_LONG = ("preposition", "article", "adjective", "noun")
-SHORTEST = {2: ("noun", "verb"), 3: ("article", "noun", "verb")}
+# --- Building a phrase of an exact length -----------------------------------
+#
+# `--words N` asks for a sentence of exactly N words, which is a planning problem
+# rather than a lookup: the same length can be spent on determiners or on content,
+# and the two are not worth the same. The planner builds from constituents -- a
+# whole noun phrase, a whole predicate, a whole trailing phrase -- rather than from
+# loose slots, which is also what keeps BARE honest. An article only ever appears
+# inside a unit that supplies its own noun, so it can never land in front of a
+# bare slot however the units are arranged.
+
+BARE_NOMINALS = (
+    ("bare_plural",), ("mass",),
+    ("adjective", "bare_plural"), ("adjective", "mass"),
+) + tuple((f"proper{WIDTH}{width}",) for width in PROPER_WIDTHS)
+DETERMINED_NOMINALS = (("article", "noun"), ("article", "adjective", "noun"))
+NOMINALS = BARE_NOMINALS + DETERMINED_NOMINALS
+
+# Only subjects take a pronoun -- the object forms are not in the list. A bare
+# singular count noun and a weekday read as English only after a preposition,
+# "of mother" and "on tuesday", so they appear nowhere else.
+SUBJECT_UNITS = NOMINALS + (("pronoun",),)
+PREPOSITION_UNITS = tuple(("preposition",) + unit
+                          for unit in NOMINALS + (("bare_noun",), ("weekday",)))
+
+
+def _predicate_units():
+    units = [("verb",), ("verb", "adverb"), ("adverb", "verb")]
+    for obj in NOMINALS:
+        units.append(("verb",) + obj)
+        units.append(("verb",) + obj + ("adverb",))
+    for complement in (("adjective",), ("adverb", "adjective")) + NOMINALS:
+        units.append(("copula",) + complement)
+    return tuple(dict.fromkeys(units))
+
+
+PREDICATE_UNITS = _predicate_units()
+
+# A second clause either carries the first subject forward or names a new one:
+# "and fades in college" against "if you never lost hope".
+CLAUSE_UNITS = tuple(dict.fromkeys(
+    tuple(("conjunction",) + predicate for predicate in PREDICATE_UNITS)
+    + tuple(link + subject + predicate
+            for link in (("conjunction",), ("subordinator",))
+            for subject in SUBJECT_UNITS
+            for predicate in PREDICATE_UNITS)))
+
+TAIL_UNITS = PREPOSITION_UNITS + CLAUSE_UNITS
+# An imperative drops the subject: "believe in the power of the signal".
+HEAD_UNITS = (tuple(subject + predicate
+                    for subject in SUBJECT_UNITS for predicate in PREDICATE_UNITS)
+              + (("imperative",),)
+              + tuple(("imperative",) + obj for obj in NOMINALS))
+
+# Below six words there is nothing to plan: every arrangement of the length is
+# either the one written here or a poorer one, so they are written out. They are
+# also the reason the ceiling below starts at six -- a five-word phrase spends four
+# chunks, one above the ceiling, and the alternatives at three all cost bits.
+SHORTEST = {
+    2: ("noun", "verb"),
+    3: ("article", "noun", "verb"),
+    4: ("article", "adjective", "noun", "verb"),
+    5: ("article", "adjective", "noun", "verb", "adverb"),
+}
 MINIMUM = min(SHORTEST)
+PLANNED = max(SHORTEST) + 1
 
 
-def _tail_plan(remaining):
-    for adverb in (0, 1):
-        for obj in (0, len(OBJECT_LONG), len(OBJECT_SHORT)):
-            left = remaining - adverb - obj
-            if left < 0 or left in (1, 2):
-                continue
-            phrases = []
-            while left >= len(PHRASE_LONG) + len(PHRASE_SHORT) - 1:
-                phrases.append(PHRASE_LONG)
-                left -= len(PHRASE_LONG)
-            if left in (len(PHRASE_SHORT), len(PHRASE_LONG)):
-                phrases.append(PHRASE_SHORT if left == len(PHRASE_SHORT) else PHRASE_LONG)
-                left = 0
-            if left:
-                continue
-            return adverb, obj, phrases
-    return None
+def chunk_ceiling(length):
+    """Chunks a planned phrase may spend: one per two words, and one more.
+
+    Recall is what a phrase costs its reader and chunks are how that is counted,
+    so the planner is held to what the length-to-template mapping it replaces
+    already spent. Without the ceiling it buys bits with content words the reader
+    has to carry, which is not a trade the reader agreed to.
+
+    One length is allowed a chunk more, and it is the only one. See WEEKDAY_LENGTH.
+    """
+    return length // 2 + 1 + (1 if length == WEEKDAY_LENGTH else 0)
+
+
+# A length is asked to show one slot the richest arrangement would otherwise pass
+# over. Left to itself the planner spends every word on the largest lists, and ten
+# of the sixteen slots are unreachable from --words -- the fault this fixes.
+#
+# Every entry is measured rather than chosen for symmetry: the best phrase of that
+# length containing that slot is worth at least what the plain structure of the same
+# length was, so showing it costs the phrase nothing. That is why the cheap slots sit
+# at the long lengths. A copula or a conjunction is three bits where a content word
+# is eleven, and only a long phrase has the slack to seat one and still come out
+# ahead.
+SHOWS = {
+    6: "bare_noun", 7: "bare_plural", 8: "imperative", 9: "bare_noun",
+    10: "bare_plural", 11: "imperative", 12: "bare_noun", 13: "bare_plural",
+    14: "proper", 15: "imperative", 16: "proper", 17: "mass", 18: "pronoun",
+    19: "conjunction", 20: "copula", 21: "subordinator", 22: "proper", 23: "mass",
+    24: "weekday",
+}
+
+# The weekday is the one slot that cannot pay its way. Seven entries is 2.81 bits
+# and it spends a whole chunk to carry them, against 11.34 for any content slot, so
+# at the ceiling every length is better off without one -- by 4.8 bits even where it
+# comes closest. Given one chunk more than the ceiling it turns positive, because the
+# freed word buys a content slot worth more than the weekday gave up.
+#
+# So exactly one length spends that chunk, and it is the longest --words builds. The
+# phrase still comes out ahead of what the old mapping built at that length, and
+# every other length keeps the recall cost it always had. A weekday belongs in a
+# phrase that ends "on tuesday", and at twenty-four words there is room for one.
+WEEKDAY_LENGTH = max(SHOWS)
+
+# Past the table the planner is left to itself. Nothing is unreachable up there that
+# is not reachable below, so a requirement would only cost bits.
+def shown_slot(length):
+    return SHOWS.get(length)
+
+
+@lru_cache(maxsize=None)
+def _measured(units, initial=False):
+    """Each unit with the three numbers the planner needs, computed once."""
+    pools = build_pools()
+    measured = []
+    for unit in units:
+        sizes = []
+        for index, slot in enumerate(unit):
+            size = len(drawn_from(slot, pools))
+            if initial and index == 0 and base_slot(slot) in CASED:
+                # The sentence capital hides a drawn one, so the pool halves.
+                size //= 2
+            sizes.append(size)
+        measured.append((unit, sum(slot_width(slot) for slot in unit), chunks(unit),
+                         entropy.bits_for(sizes), frozenset(base_slot(s) for s in unit)))
+    return tuple(measured)
+
+
+@lru_cache(maxsize=None)
+def _best_tail(words, budget, wanted, shown):
+    """The richest tail of exactly `words` words inside `budget` chunks.
+
+    `wanted` is the slot this length has to show; `shown` records whether the head
+    already showed it. A tail that ends without it is no answer at all, which is
+    what makes the requirement binding rather than a preference.
+    """
+    if not words:
+        return (0.0, ()) if shown else None
+    best = None
+    for unit, size, spent, worth, shows in _measured(TAIL_UNITS):
+        if size > words or spent > budget:
+            continue
+        rest = _best_tail(words - size, budget - spent, wanted,
+                          shown or wanted in shows)
+        if rest is None:
+            continue
+        if best is None or worth + rest[0] > best[0]:
+            best = (worth + rest[0], unit + rest[1])
+    return best
 
 
 def structure_of_length(length):
+    """The richest sentence of exactly this many words.
+
+    Richest by the pools, not by the wording: every arrangement of the length is
+    measured and the one carrying the most bits wins, subject to the chunk ceiling
+    and to the slot the length is asked to show. Measured against the mixed-case
+    pools whichever way the phrase is finally drawn, so that a length names one
+    structure and --lowercase changes what the words cost, never which shape holds
+    them.
+    """
     if length < MINIMUM:
         raise ValueError(f"a phrase needs at least {MINIMUM} words")
     if length in SHORTEST:
         return SHORTEST[length]
-    plan = _tail_plan(length - len(CORE))
-    if plan is None:
+    wanted = shown_slot(length)
+    budget = chunk_ceiling(length)
+    best = None
+    for unit, size, spent, worth, shows in _measured(HEAD_UNITS, initial=True):
+        if size > length or spent > budget:
+            continue
+        rest = _best_tail(length - size, budget - spent, wanted,
+                          wanted is None or wanted in shows)
+        if rest is None:
+            continue
+        if best is None or worth + rest[0] > best[0]:
+            best = (worth + rest[0], unit + rest[1])
+    if best is None:
         raise ValueError(f"no sensible sentence of {length} words")
-    adverb, obj, phrases = plan
-    slots = list(CORE)
-    if adverb:
-        slots.append("adverb")
-    if obj == len(OBJECT_LONG):
-        slots.extend(OBJECT_LONG)
-    elif obj == len(OBJECT_SHORT):
-        slots.extend(OBJECT_SHORT)
-    for phrase in phrases:
-        slots.extend(phrase)
-    return tuple(slots)
+    return best[1]
 
 
 # Shapes drawn from phrases people actually remember. Each mirrors a baseline.
@@ -288,7 +456,7 @@ def initial_pool(slot, pool):
     Every structure the CLI builds starts with a determiner, which is not a cased
     slot, so in practice the sentence capital costs nothing.
     """
-    if slot not in CASED:
+    if base_slot(slot) not in CASED:
         return pool
     return tuple(sorted({lower_first(word) for word in pool}))
 
@@ -297,8 +465,29 @@ def repeats(slot):
     return slot.startswith(REPEAT)
 
 
+@lru_cache(maxsize=None)
+def _of_width(pool, width):
+    """The entries of a pool that render as exactly `width` words.
+
+    Only the proper nouns are ever asked: every other list holds single words, and
+    the entries here are (name, number) pairs, so the name is what gets counted.
+    """
+    return tuple(entry for entry in pool if len(entry[0].split()) == width)
+
+
+def drawn_from(slot, pools):
+    """The list a slot draws from, narrowed to its width when it names one."""
+    pool = pools[base_slot(slot)]
+    return _of_width(pool, slot_width(slot)) if WIDTH in slot else pool
+
+
 def chunks(structure):
-    return sum(1 for slot in structure if slot in CHUNKED)
+    return sum(1 for slot in structure if base_slot(slot) in CHUNKED)
+
+
+def word_count(structure):
+    """Words a structure renders as, which is its length only if every slot is one."""
+    return sum(slot_width(slot) for slot in structure)
 
 
 def grow(name, budget=RECALL_BUDGET):
@@ -359,7 +548,8 @@ def build_pools(mixed_case=True):
 
 def pool_for(structure, index, pools):
     slot = structure[index]
-    return initial_pool(slot, pools[slot]) if index == 0 else pools[slot]
+    pool = drawn_from(slot, pools)
+    return initial_pool(slot, pool) if index == 0 else pool
 
 
 def structure_bits(structure, pools):
@@ -468,6 +658,9 @@ def render(structure, words):
         if repeats(slot):
             index = source_slot(structure, index)
             slot = structure[index]
+        # A width is a promise about the draw, not about the grammar, so everything
+        # below reads the list the slot draws from rather than how it was spelled.
+        slot = base_slot(slot)
         word = words[index]
         if slot == "article":
             word, number = word
