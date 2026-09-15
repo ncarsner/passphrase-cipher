@@ -1225,6 +1225,7 @@ Recorded as issues rather than left in the margins:
 | | |
 |---|---|
 | [#14](https://github.com/ncarsner/passphrase-cipher/issues/14) | Validate a phrase the user chose |
+| [#37](https://github.com/ncarsner/passphrase-cipher/issues/37) | `went` is in the verb list and is not a base form |
 | [#18](https://github.com/ncarsner/passphrase-cipher/issues/18) | Mixed case at 50/50 is visual noise, not distinctiveness |
 
 Three baselines cannot be reproduced at all, and not for want of grammar. `hope`
