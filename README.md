@@ -51,6 +51,8 @@ Options:
 - `--at ISO` — generate for another moment
 - `--lowercase` — draw content words in one case, for a system that normalizes text
   before comparing; costs one bit per content word and reports the honest figure
+- `--affix` — append a random uppercase letter, digit and symbol, for a system whose
+  composition policy rejects a phrase of words; worth 12.48 bits
 - `--quiet` — phrase only
 
 ## How long a phrase should be
@@ -709,6 +711,81 @@ Tests enforce all of it: every word in a cased pool has its counterpart, each ca
 pool is exactly twice its source, the gain is exactly 1.000 bit, every cased pool is
 dice-clean, and no capital appears anywhere but the first letter.
 
+## Composition policies
+
+`--words 13` is 84 characters and 111.9 bits, stronger than any password a policy was
+written to demand, and a standard policy rejects it. There is no digit and no symbol.
+Mixed case satisfies the upper/lower requirement on its own, but two of the four
+classes are simply absent from a phrase made of words, and no amount of length fixes
+that. It is a deployment problem rather than an entropy one, and it needs its own
+answer.
+
+`--affix` appends one uppercase letter, one digit and one symbol, in that order:
+
+```
+python main.py --words 13 --affix
+```
+
+```
+Those ravines Curl outside Hangars amid Keyboards in shoulders amid torches alongside airstripsB1%
+```
+
+Three characters, all four classes, **+12.48 bits**, and one more thing to remember.
+It is off unless asked for: most uses face no such policy, and the affix is noise in a
+phrase built to be read.
+
+### What it is worth, against what else it could have been
+
+| | bits |
+|---|---|
+| a fixed suffix such as `A1!` | **0.00** |
+| one random digit | 3.32 |
+| one random symbol | 4.46 |
+| **one upper, one digit, one symbol, fixed order** | **12.48** |
+| the same, in a random order | 15.07 |
+| two random printable characters | 13.14 |
+| three random printable characters | 19.71 |
+
+Fixed order is the choice. Shuffling the three is worth `log2(6)` = 2.58 bits more and
+costs the reader a second fact about a string that is already pure noise to them —
+they have to remember not just `B1%` but that the symbol came last. Three random
+printable characters are worth more still, and are three characters nobody can hold.
+
+**A fixed suffix satisfies the same policy and is worth exactly nothing.** Appending
+`A1!` to every phrase passes every composition check ever written and adds zero bits,
+because the attacker appends it too. That is a legitimate thing to do — the policy is
+the obstacle, not the attacker — but it must not be described as strengthening
+anything. This affix is drawn, which is why it is worth 12.48 bits and a fixed one is
+worth none.
+
+### The symbol set is 22, not 33
+
+`entropy.CHARACTER_CLASSES` counts 33 symbols, which is printable ASCII less the 62
+alphanumerics. That count includes the space, and no password field will take one, so
+the real ceiling is the 32 ASCII punctuation marks.
+
+Ten more come out, and the rule is whether the character survives being pasted
+somewhere. The three quotes and the backslash have to be escaped almost everywhere a
+password goes. The redirection pair and the shell separators are hazards on a command
+line. The path separator and the comma split fields in the formats passwords get
+stored in. What is left is 22 marks:
+
+```
+! # $ % & ( ) * + - . : = ? @ [ ] ^ _ { } ~
+```
+
+That costs 0.54 bits against the full 32 and buys an affix that does not need quoting.
+The figure reported is the one for the set actually shipped — if the set is ever
+widened or narrowed, the bits move with it, and a test asserts they agree.
+
+### It survives normalisation
+
+Unlike the drawn capitals in the phrase, the affix loses nothing to a system that
+folds case before comparing. Twenty-six uppercase letters are twenty-six distinct
+letters once lowercased, and the digit and the symbol are untouched. So `--words 13
+--affix` is 126.6 bits, and 119.6 if the receiving system normalises — the whole 12.48
+survives either way.
+
 ## Compound proper nouns
 
 A separate list of 1296 names — countries, cities, landmarks, institutions and
@@ -1007,7 +1084,6 @@ Recorded as issues rather than left in the margins:
 | [#12](https://github.com/ncarsner/passphrase-cipher/issues/12) | Past participles — `is lost in college`, `are vacationing` |
 | [#13](https://github.com/ncarsner/passphrase-cipher/issues/13) | Negation — `do not smell` |
 | [#14](https://github.com/ncarsner/passphrase-cipher/issues/14) | Validate a phrase the user chose |
-| [#15](https://github.com/ncarsner/passphrase-cipher/issues/15) | Satisfy composition policies with a random affix |
 | [#18](https://github.com/ncarsner/passphrase-cipher/issues/18) | Mixed case at 50/50 is visual noise, not distinctiveness |
 
 Three baselines cannot be reproduced at all, and not for want of grammar. `hope`

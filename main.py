@@ -4,6 +4,7 @@ import sys
 from datetime import datetime
 from getpass import getpass
 
+import affix
 import derive
 import dice
 import entropy
@@ -47,6 +48,10 @@ def parse_args(argv=None):
     parser.add_argument("--lowercase", action="store_true",
                         help="draw content words in lowercase only, for a system that normalises "
                         "text before comparing; costs one bit per content word")
+    parser.add_argument("--affix", action="store_true",
+                        help="append a random uppercase letter, digit and symbol, for a system "
+                        f"whose composition policy rejects a phrase of words; worth "
+                        f"{affix.bits():.2f} bits")
     parser.add_argument("--quiet", action="store_true", help="print the phrase only")
     return parser.parse_args(argv)
 
@@ -78,6 +83,14 @@ def roll_choice(label, options, prompts, source):
             print(f"  outside the first {accepted} of {span} outcomes, roll again", file=prompts)
             continue
         return options[index]
+
+
+def roll_affix(prompts=None, source=None):
+    """The affix comes off the table too, one roll per class."""
+    prompts = prompts or sys.stderr
+    source = source or sys.stdin
+    return "".join(roll_choice(name, characters, prompts, source)
+                   for name, characters in affix.ALPHABETS)
 
 
 def roll_structure(pools, target_bits, prompts=None, source=None):
@@ -141,15 +154,23 @@ def main(argv=None):
         stream = derive.KeyStream(read_secret(), derive.context_string(key, args.label))
         structure = fixed or grammar.choose_structure(stream, pools, args.bits)
         phrases = [generate(structure, pools, stream)]
+        affixes = [affix.draw(stream)] if args.affix else None
     elif args.mode == "dice":
         structure = fixed or roll_structure(pools, args.bits)
         phrases = [grammar.render(structure, roll_phrase(structure, pools))]
+        affixes = [roll_affix()] if args.affix else None
     else:
         stream = derive.RandomStream()
         structure = fixed or grammar.choose_structure(stream, pools, args.bits)
         phrases = [generate(structure, pools, stream) for _ in range(max(1, args.count))]
+        affixes = [affix.draw(stream) for _ in phrases] if args.affix else None
+
+    if affixes is not None:
+        phrases = [affix.attach(phrase, tail) for phrase, tail in zip(phrases, affixes)]
 
     bits = grammar.structure_bits(structure, pools) + chosen
+    if args.affix:
+        bits += affix.bits()
 
     for phrase in phrases:
         print(phrase)
@@ -169,9 +190,15 @@ def main(argv=None):
             f"{span} at 1e12 guesses/sec",
             file=sys.stderr,
         )
+        if args.affix:
+            # Folding case does not touch it: 26 uppercase letters are still 26
+            # distinct letters once lowercased, and the digit and symbol are unmoved.
+            print(f"affix      {affix.bits():.2f} bits of it, one draw from each of "
+                  f"{', '.join(str(len(c)) for _, c in affix.ALPHABETS)}", file=sys.stderr)
         if not args.lowercase:
             folded = grammar.structure_bits(structure, grammar.build_pools(mixed_case=False))
-            print(f"normalised {folded + chosen:.1f} bits ({entropy.strength(folded + chosen)}) "
+            folded += chosen + (affix.bits() if args.affix else 0.0)
+            print(f"normalised {folded:.1f} bits ({entropy.strength(folded)}) "
                   f"if the receiving system normalises text before comparing", file=sys.stderr)
 
 
