@@ -53,6 +53,9 @@ Options:
   before comparing; costs one bit per content word and reports the honest figure
 - `--affix` — append a random uppercase letter, digit and symbol, for a system whose
   composition policy rejects a phrase of words; worth 12.48 bits
+- `--verify` — price a phrase read from stdin instead of generating one; what it
+  reports is a ceiling, and a ceiling is grounds to reject a phrase and never grounds
+  to accept one
 - `--quiet` — phrase only
 
 ## How long a phrase should be
@@ -438,6 +441,116 @@ cased), 8 conjunctions, 8 copulas, 7 weekdays and 1296 compound proper nouns. Ma
 nouns are never pluralized and never take a determiner; copulas are stored as lemmas
 and agree with their subject, including `i am`; an imperative verb keeps its base
 form; a proper noun carries its own determiner and number.
+
+## Verifying a phrase you chose
+
+The generator knows what its phrases are worth because it knows what it drew. A
+phrase from anywhere else carries no such record, and `--verify` prices one anyway,
+by reading each word back into a list it could have come from and adding up what
+those draws would have been worth.
+
+```
+$ echo "crafty quiet camels kick carbon quickly" | python main.py --verify
+crafty   adjective   10.3
+quiet    adjective   11.3
+camels   noun        11.3
+kick     verb        11.3
+carbon   mass         8.8
+quickly  adverb      11.3
+
+at most 64.5 bits (adequate); 146 days at 1e12 guesses/sec
+at most 59.5 bits (weak) if the receiving system normalizes text before comparing
+```
+
+The phrase is read from stdin and never taken as an argument. A passphrase on the
+command line lands in a shell history and in the process table, and a phrase somebody
+is weighing up is a passphrase whether or not they have adopted it yet. At a terminal
+it is typed silently, which costs nothing: the report reads every word back, so a
+typo shows up as a word in no list.
+
+### Every ambiguity resolves downward
+
+A word rarely belongs to one list. `but` is a conjunction and a preposition, `looks`
+is a copula and a verb, and the readings are not worth the same — eight entries
+against 2592. So a phrase has many readings, and the one reported is the cheapest,
+because the cheapest is the one an attacker takes. Four rules follow:
+
+| what | how it is read | why |
+|---|---|---|
+| a word in several lists | the smallest of them | that is the space searched first |
+| a word in no list | nothing | this prices what it can find and says how much it could not |
+| `has`, `is`, `does`, `not` | nothing | the grammar supplies them, so they were never drawn |
+| a word the phrase already used | nothing | the generator repeats a word for free too |
+
+The last of those is the one with teeth. A slot written `=3` repeats what was
+rendered at position 3, draws nothing and carries no bits, so a phrase that says a
+word twice has to be priced at what it said once — otherwise the report would charge
+more for a phrase than the tool that built it charges, which is the one direction a
+ceiling may not move in. An echo is matched on the entry rather than on the spelling,
+because the same entry can come back inflected differently: in `those zippers sound
+your zipper` the noun is drawn once and numbered twice.
+
+The first word is priced at half its list, because the capital there belongs to the
+sentence rather than to the word — the same rule the generator applies when it fills
+a cased slot in first position. For the same reason the capital is not required: a
+phrase typed without it reads exactly as the one typed with it.
+
+### What the baselines are worth
+
+The ten baselines are phrases real people found memorable, which makes them the right
+things to point this at. Each row is the phrase's own ceiling against what the shape
+drawn from it carries once grown to the recall budget:
+
+| shape | ceiling | drawn | words in no list |
+|---|---|---|---|
+| aunt | 98.7 | 104.1 | 1 |
+| fiscal | 90.6 | 100.1 | 1 |
+| petty | 66.8 | 103.5 | 0 |
+| camels | 64.5 | 75.8 | 0 |
+| hope | 56.3 | 101.5 | 0 |
+| vessels | 53.3 | 96.7 | 0 |
+| signal | 50.0 | 144.8 | 1 |
+| smoky | 45.1 | 94.3 | 3 |
+| answer | 27.8 | 44.2 | 0 |
+| cayman | 20.1 | 85.4 | 2 |
+
+Every phrase is worth less than its own skeleton, and most are worth much less. Some
+of the gap is vocabulary — `marshmallows` and `adulthood` are in no list here, and
+`don't` is a contraction nothing reads yet — but most of it is that a person writing
+a sentence spends words on connective tissue and on repetition where the generator
+spends them on draws. `answer` says three distinct words in nine; `signal` reaches
+fifty bits where its shape reaches a hundred and forty-four.
+
+### The figure is a ceiling, and the ceiling is generous
+
+Two things sit between this number and the truth, and they point the same way.
+
+The first is the reading above. Every ambiguity is settled in the attacker's favor,
+so the figure is already the lowest this model can make the phrase.
+
+The second is larger and cannot be measured here at all. A phrase this tool draws is
+worth its bits because every entry was equally likely. A phrase a person thought of
+was not drawn: it came from a distribution shaped by what that person reads, says and
+finds funny, and an attacker who models that distribution searches something far
+smaller than these lists. `crafty quiet camels kick carbon quickly` prices at 64.5
+bits and is alliterative, which is a correlation among six choices and therefore not
+six choices.
+
+So the number is grounds to reject a phrase and never grounds to accept one. Under
+your target it proves the phrase too weak. Over your target it proves nothing. The
+figure is printed as `at most` so that it cannot be quoted without its bound, the
+caveat prints on stderr on every run including `--quiet`, and a phrase holding words
+in no list says so as well, because there the ceiling is understated too.
+
+### What it does not read
+
+Contractions, which is [#35](https://github.com/ncarsner/passphrase-cipher/issues/35)
+— `don't` is one word to the reader and two draws to the grammar, and nothing here
+expands it yet. An affix appended by `--affix`, which reads as one word in no list
+and so gives up the 12.48 bits it is worth. And any word outside the thirteen lists,
+which is most of English: this measures a phrase against this vocabulary, and a
+phrase built from another one is not weak merely because these lists have never heard
+of it.
 
 ## Against a random password
 
@@ -890,14 +1003,6 @@ A bad shape should be fixed, not papered over, so the renderer deliberately does
 correct it — the test is the guard rail, and it fires at build time rather than in
 somebody's passphrase.
 
-### Validating a phrase the user chose
-
-Not built. The pieces are in place for it — the pools are addressable, `structure_bits`
-prices any structure, and the cased pools make case-sensitivity explicit — so a mode
-that parses a user-supplied phrase, matches each word to a slot, and reports the bits
-it would have carried is a natural next step. Until then this generates phrases and
-does not judge them.
-
 ## Verb forms
 
 Two baselines needed a verb form the generator could not build, and one needed a
@@ -1209,6 +1314,9 @@ Most of the rules above are tests rather than good intentions:
 | the sizes quoted above | `DocumentedFigures.test_the_readme_quotes_the_list_sizes` |
 | every list reaches the audit tool | `WordLists.test_the_audit_covers_every_list` |
 | American spelling, in the lists and in the prose | `AmericanSpelling.test_the_word_lists_are_american_too`, `test_no_british_spelling_survives_in_prose` |
+| every phrase the generator builds reads back whole | `Verification.test_every_phrase_the_generator_builds_reads_back_whole` |
+| no phrase is priced above what it was drawn for | `Verification.test_no_phrase_is_priced_above_what_it_was_drawn_for` |
+| the ceiling is never printed without its caveat | `VerifyCli.test_the_figure_is_never_printed_without_its_ceiling` |
 
 Spelling is American throughout — the word lists, the README, the code and its
 comments. The check is a denylist rather than a rule, because there is no rule: `-ise`
@@ -1232,7 +1340,6 @@ Recorded as issues rather than left in the margins:
 
 | | |
 |---|---|
-| [#14](https://github.com/ncarsner/passphrase-cipher/issues/14) | Validate a phrase the user chose |
 | [#37](https://github.com/ncarsner/passphrase-cipher/issues/37) | `went` is in the verb list and is not a base form |
 | [#18](https://github.com/ncarsner/passphrase-cipher/issues/18) | Mixed case at 50/50 is visual noise, not distinctiveness |
 
