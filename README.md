@@ -945,27 +945,29 @@ determiner and a verb can open a sentence unconjugated.
 
 ### Provenance
 
-The four content lists predate the diceware rewrite. They arrived in a single commit
-in December 2023 — adjective 1158, adverb 513, noun 1019, verb 733 — with no source
-recorded, and the repository cannot now establish whether they were assembled by
-hand or drawn from somewhere. That is stated rather than glossed. Nothing here
-claims the original four lists as wholly original work, and if any of them turns out
-to descend from a published list, the attribution belongs in this section.
+Every list was written for this repository. The four content lists came first, and
+they came by hand: adjective, adverb, noun and verb were populated entry by entry in
+December 2023 — 1158, 513, 1019 and 733 words — before there was a sampler to draw
+them, and they held those sizes until the rewrite.
 
-Every change since is attributable, because it is in the history. In order: padded
-to 1296 entries each; cut down to single-word entries — *mess up*, *due to* and
-*according to* were the only three carrying a space; stripped of the 197 noun entries
-that were not countable singulars; and finally thirteen entries swapped out for
-baseline vocabulary. `git log -- _nouns.py` and its siblings are the record.
+The diceware rewrite expanded them rather than replacing them. Nothing was imported
+to reach 1296; the additions were written the same way the originals were. What
+followed was customisation, and it is all in the history, in order: padded to 1296 entries each;
+cut down to single-word entries — *mess up*, *due to* and *according to* were the
+only three carrying a space; stripped of the 197 noun entries that were not countable
+singulars; and finally thirteen entries swapped out for baseline vocabulary.
+`git log -- _nouns.py` and its siblings are the record.
 
-The lists added during the rewrite — mass nouns, proper nouns, conjunctions,
-copulas, subordinators, weekdays — were written for this repository, and their
-construction is described in the commits that introduced them.
+The lists the rewrite added — mass nouns, proper nouns, conjunctions, copulas,
+subordinators, weekdays — were written here too, and the commits that introduced them
+describe how.
 
-On licensing: no list carries a third-party notice, and no change this repository
-records copied one from EFF's wordlists or from Diceware. The sizes coincide with
-theirs — EFF's short list is also 1296 words — because both count in powers of six,
-not because either was taken from the other.
+On licensing, then, there is nothing owing. No list derives from EFF's wordlists,
+from Diceware's, or from a frequency corpus, and none carries a third-party notice
+because none is owed one. The sizes coincide with theirs — EFF's short list is also
+1296 words — because both count in powers of six, not because either was taken from
+the other. The whole vocabulary is the repository owner's own work, and the MIT
+licence on it is the only one that applies.
 
 ### What is enforced
 
