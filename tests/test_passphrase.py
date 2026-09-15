@@ -1669,13 +1669,23 @@ class SubjectAgreement(unittest.TestCase):
         self.assertEqual(grammar.render(structure, words), "Camels rest while the clock ticks")
 
     def test_a_clause_without_a_new_subject_carries_the_old_one(self):
+        # Both ways a clause carries the subject forward, in one shape. "and" reopens
+        # the role and nothing claims it before "return"; the clause before it has no
+        # conjunction, so the role never reopens and "college" cannot take it. Either
+        # way "responsibility" is still the subject at the end.
         structure = grammar.SHAPES["fiscal"]
-        words = ["fiscal", "responsibility", "begin", "at", "youth", "and", "fade", "in",
+        words = ["fiscal", "responsibility", "begin", "at", "youth", "fade", "in",
                  "college", "and", "return", "in", "adulthood"]
         self.assertEqual(
             grammar.render(structure, words),
-            "Fiscal responsibility begins at youth and has faded in college "
+            "Fiscal responsibility begins at youth has faded in college "
             "and returns in adulthood")
+
+    def test_a_coordinated_clause_carries_the_subject_with_no_conjunction(self):
+        structure = ("bare_plural", "verb", "perfect", "preposition", "mass")
+        words = ["camel", "rest", "fade", "in", "college"]
+        self.assertEqual(grammar.render(structure, words),
+                         "Camels rest have faded in college")
 
     def test_every_baseline_shape_renders_its_own_baseline_agreement(self):
         structure = grammar.SHAPES["aunt"]
@@ -1907,6 +1917,45 @@ class DocumentedFigures(unittest.TestCase):
         self.assertIn(f"**+{affix.bits():.2f} bits**", prose)
         self.assertIn(f"is {plain + affix.bits():.1f} bits, and "
                       f"{folded + affix.bits():.1f} if the receiving system normalises", prose)
+
+    def shape_rows(self, pattern):
+        """Table rows whose first cell names a shipped shape, and nothing else."""
+        rows = [row for row in re.findall(pattern, self.readme, re.M)
+                if row[0] in grammar.SHAPES]
+        self.assertTrue(rows, pattern)
+        return rows
+
+    def assertRanked(self, rows, structure_for):
+        # The README measures against the lowercase pools, which is the floor a
+        # normalising system leaves: the figure that holds however the phrase is drawn.
+        pools = grammar.build_pools(mixed_case=False)
+        previous = None
+        for name, words, chunked, bits, strength in rows:
+            structure = structure_for(name)
+            self.assertEqual(int(words), grammar.word_count(structure), name)
+            self.assertEqual(int(chunked), grammar.chunks(structure), name)
+            measured = grammar.structure_bits(structure, pools)
+            self.assertAlmostEqual(measured, float(bits), places=1, msg=name)
+            self.assertEqual(strength, entropy.strength(measured), name)
+            if previous is not None:
+                self.assertLessEqual(measured, previous, f"{name} is out of rank")
+            previous = measured
+
+    def test_the_readme_writes_out_every_baseline_in_full(self):
+        """The table of phrases the shapes came from, row by row rather than in bulk."""
+        self.assertEqual(dict(self.shape_rows(r"^\| (\w+) \| ([a-z'\- ]+) \|$")),
+                         dict(grammar.BASELINES))
+
+    def test_the_readme_ranks_the_shapes_as_written(self):
+        rows = self.shape_rows(
+            r"^\| (\w+) \| ([a-z'\- ]+) \| (\d+) \| (\d+) \| ([\d.]+) \| (\w[\w ]*) \|$")
+        for name, baseline, *_ in rows:
+            self.assertEqual(baseline, grammar.BASELINES[name], name)
+        self.assertRanked([(row[0],) + row[2:] for row in rows], grammar.SHAPES.get)
+
+    def test_the_readme_ranks_the_shapes_grown(self):
+        rows = self.shape_rows(r"^\| (\w+) \| (\d+) \| (\d+) \| ([\d.]+) \| (\w[\w ]*) \|$")
+        self.assertRanked(rows, grammar.grow)
 
     def test_the_readme_counts_the_irregular_participles(self):
         self.assertIn(f"table holds {len(grammar.IRREGULAR_PARTICIPLES)} irregulars", self.readme)

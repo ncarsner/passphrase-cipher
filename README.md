@@ -263,7 +263,7 @@ than referred to by name:
 | signal | believe in the power of the signal of the noise |
 | aunt | your aunt planted silver maples in a corner of her garden on tuesday |
 | vessels | vessels of fortune are soft-spoken and polite |
-| fiscal | fiscal responsibility begins at youth and is lost in college and returns in adulthood |
+| fiscal | fiscal responsibility begins at youth is lost in college and returns in adulthood |
 | petty | petty still is the watchful eye of mother |
 | camels | crafty quiet camels kick carbon quickly |
 | answer | the answer key is the answer is the key |
@@ -299,7 +299,7 @@ bits is simply better.
 | shape | baseline | words | chunks | bits | strength |
 |---|---|---|---|---|---|
 | aunt | your aunt planted silver maples in a corner of her garden on tuesday | 13 | 7 | 98.1 | strong |
-| fiscal | fiscal responsibility begins at youth and is lost in college and returns in adulthood | 14 | 8 | 96.1 | strong |
+| fiscal | fiscal responsibility begins at youth is lost in college and returns in adulthood | 13 | 8 | 93.1 | strong |
 | signal | believe in the power of the signal of the noise | 10 | 4 | 74.6 | adequate |
 | hope | is a lost hope ever a lost hope if you never lost hope | 13 | 5 | 70.8 | adequate |
 | petty | petty still is the watchful eye of mother | 8 | 5 | 65.8 | adequate |
@@ -361,8 +361,8 @@ Grown until one more growth phrase would overrun seven chunks, the order settles
 | signal | 19 | 7 | 138.8 | excessive |
 | aunt | 13 | 7 | 98.1 | strong |
 | petty | 12 | 7 | 97.5 | strong |
-| fiscal | 14 | 8 | 96.1 | strong |
 | hope | 17 | 7 | 94.5 | strong |
+| fiscal | 13 | 8 | 93.1 | strong |
 | vessels | 13 | 7 | 90.7 | strong |
 | camels | 7 | 7 | 69.8 | adequate |
 | answer | 9 | 2 | 42.2 | weak |
@@ -856,8 +856,10 @@ The rule now is that the subject of a clause is its **first** nominal. A nominal
 after a preposition is inside a phrase and a nominal after a verb is an object, so
 neither takes over; a conjunction or subordinator opens a clause that may name a new
 subject, and carries the old one forward if it does not. That last part is what keeps
-`fiscal responsibility begins at youth and has faded in college` agreeing across three
-clauses with one subject.
+`fiscal responsibility begins at youth has faded in college and returns in adulthood`
+agreeing across three clauses with one subject. Its one `and` reopens the role and no
+nominal arrives before `returns`, so the subject carries; the clause before it has no
+`and` at all, so the role never reopens and `college` cannot take it.
 
 The rule lives in `grammar.py` as three named sets — `NOMINAL`, `CLOSES_SUBJECT` and
 `OPENS_CLAUSE` — under a `Clause structure` comment that works the example through
@@ -902,7 +904,7 @@ Two baselines needed a verb form the generator could not build, and one needed a
 polarity it could not express:
 
 ```
-fiscal   fiscal responsibility begins at youth and IS LOST in college and returns in adulthood
+fiscal   fiscal responsibility begins at youth IS LOST in college and returns in adulthood
 cayman   we ARE VACATIONING in grand cayman
 smoky    the great smoky mountains DON'T smell like marshmallows
 ```
@@ -934,7 +936,7 @@ every verb in the list, transitive or not, and it needs exactly the machinery th
 passive would have needed:
 
 ```
-Fiscal responsibility begins at youth and has faded in college and returns in adulthood
+Fiscal responsibility begins at youth has faded in college and returns in adulthood
 ```
 
 So the past participle is built and the perfect is what spends it. Fixing the passive

@@ -414,7 +414,7 @@ BASELINES = {
     "signal": "believe in the power of the signal of the noise",
     "aunt": "your aunt planted silver maples in a corner of her garden on tuesday",
     "vessels": "vessels of fortune are soft-spoken and polite",
-    "fiscal": "fiscal responsibility begins at youth and is lost in college and returns in adulthood",
+    "fiscal": "fiscal responsibility begins at youth is lost in college and returns in adulthood",
     "petty": "petty still is the watchful eye of mother",
     "camels": "crafty quiet camels kick carbon quickly",
     "answer": "the answer key is the answer is the key",
@@ -429,8 +429,8 @@ SHAPES = {
     "aunt": ("article", "noun", "verb", "adjective", "bare_plural", "preposition", "article", "noun",
              "preposition", "article", "noun", "preposition", "weekday"),
     "vessels": ("bare_plural", "preposition", "mass", "copula", "adjective", "conjunction", "adjective"),
-    "fiscal": ("adjective", "mass", "verb", "preposition", "mass", "conjunction", "perfect",
-               "preposition", "mass", "conjunction", "verb", "preposition", "mass"),
+    "fiscal": ("adjective", "mass", "verb", "preposition", "mass", "perfect", "preposition",
+               "mass", "conjunction", "verb", "preposition", "mass"),
     "petty": ("adjective", "adverb", "copula", "article", "adjective", "noun", "preposition", "bare_noun"),
     "camels": ("adjective", "adjective", "bare_plural", "verb", "mass", "adverb"),
     "answer": ("article", "noun", "noun", "copula", "article", "=1", "copula", "article", "=2"),
@@ -476,8 +476,11 @@ CASED = ("noun", "verb", "adjective", "adverb", "mass", "bare_noun", "bare_plura
 #   fortune   nominal, role closed   does not become the subject
 #   are       agrees with plural     read "is" until this rule was written
 #
-# And "fiscal responsibility begins at youth and has faded in college": "and" reopens
-# the role, no nominal arrives before "has", so the old subject carries forward.
+# And "fiscal responsibility begins at youth has faded in college and returns in
+# adulthood", which carries one subject across three clauses by both routes. The "and"
+# reopens the role and no nominal arrives before "returns", so the old subject carries
+# forward. The clause before it has no "and" to reopen anything, so the role simply
+# stays closed: "college" cannot take it and "has" still reads "responsibility".
 NOMINAL = ("noun", "bare_plural", "proper", "mass", "weekday", "bare_noun")
 # Slots that render a verb phrase, and so read the subject rather than just the word.
 VERBAL = ("verb", "imperative", "copula", "perfect", "progressive")
