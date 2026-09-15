@@ -17,18 +17,18 @@ def nearest_dice_target(size):
     return DICE_SIZES[-1]
 
 
-def audit(name, words, capitalised=False, padded=True):
+def audit(name, words, capitalized=False, padded=True):
     """Size, entropy and the three faults a list can carry without anyone noticing.
 
-    A capitalised list holds proper nouns, where a capital is the correct spelling
+    A capitalized list holds proper nouns, where a capital is the correct spelling
     rather than a stray and a name may run to several words. An unpadded list is one
     English decides the length of -- determiners, prepositions and the closed classes
     -- so the distance to the next dice-clean size is not a shortfall and is not
     reported. Padding those would mean inventing words nobody would pick.
     """
     duplicates = sorted({w for w in words if words.count(w) > 1})
-    multiword = [] if capitalised else sorted(w for w in words if " " in w)
-    uncased = [] if capitalised else sorted(w for w in words if w != w.lower())
+    multiword = [] if capitalized else sorted(w for w in words if " " in w)
+    uncased = [] if capitalized else sorted(w for w in words if w != w.lower())
     unique = len(set(words))
     print(f"{name}")
     print(f"  entries {len(words)}  unique {unique}  bits {log2(unique):.2f}")
@@ -50,7 +50,7 @@ def audit(name, words, capitalised=False, padded=True):
 def source_lists():
     """Every list as authored, including the ones the generator never draws directly.
 
-    The pools are the wrong thing to audit: they pair each word with its capitalised
+    The pools are the wrong thing to audit: they pair each word with its capitalized
     counterpart, tag determiners for number and hand three slots a list they borrow,
     so a duplicate or a stray capital would be hidden behind work the builder did.
     These are the files.
@@ -82,10 +82,10 @@ def source_lists():
         ("pronoun", pronoun, loose),
         # Proper nouns are (name, number) pairs and the names carry their own case, so
         # the audit sees the names and the spelling checks are told to let them be.
-        ("proper", [name for name, _ in proper], {"capitalised": True}),
+        ("proper", [name for name, _ in proper], {"capitalized": True}),
         ("subordinator", subordinator, loose),
         ("verb", verb, {}),
-        ("weekday", weekday, dict(loose, capitalised=True)),
+        ("weekday", weekday, dict(loose, capitalized=True)),
     )
 
 

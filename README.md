@@ -74,7 +74,7 @@ longest phrase you can bear to type.
 `--words 13` is the setting to reach for. It is the longest phrase that still costs
 seven chunks, and the fourteenth word is where the cost starts being paid in memory
 rather than in connective tissue. Below eight words the phrase is not worth
-memorising; above seventeen nobody will.
+memorizing; above seventeen nobody will.
 
 ### How a length is planned
 
@@ -183,7 +183,7 @@ in any mode — see the next section — and only derived mode consults it at al
 
 The date is public. Anything derived from it is known to an attacker, so it carries
 no entropy and is not counted. It is used in one place only: as rotation input to the
-key in derived mode, so that one memorised secret yields a different phrase each
+key in derived mode, so that one memorized secret yields a different phrase each
 period. Random and dice mode do not consult it at all.
 
 The sentence structure used to be derived from the date, which made it public too —
@@ -263,7 +263,7 @@ than referred to by name:
 | signal | believe in the power of the signal of the noise |
 | aunt | your aunt planted silver maples in a corner of her garden on tuesday |
 | vessels | vessels of fortune are soft-spoken and polite |
-| fiscal | fiscal responsibility begins at youth and fades in college and returns in adulthood |
+| fiscal | fiscal responsibility begins at youth is lost in college and returns in adulthood |
 | petty | petty still is the watchful eye of mother |
 | camels | crafty quiet camels kick carbon quickly |
 | answer | the answer key is the answer is the key |
@@ -299,7 +299,7 @@ bits is simply better.
 | shape | baseline | words | chunks | bits | strength |
 |---|---|---|---|---|---|
 | aunt | your aunt planted silver maples in a corner of her garden on tuesday | 13 | 7 | 98.1 | strong |
-| fiscal | fiscal responsibility begins at youth and fades in college and returns in adulthood | 13 | 8 | 96.1 | strong |
+| fiscal | fiscal responsibility begins at youth is lost in college and returns in adulthood | 13 | 8 | 93.1 | strong |
 | signal | believe in the power of the signal of the noise | 10 | 4 | 74.6 | adequate |
 | hope | is a lost hope ever a lost hope if you never lost hope | 13 | 5 | 70.8 | adequate |
 | petty | petty still is the watchful eye of mother | 8 | 5 | 65.8 | adequate |
@@ -361,8 +361,8 @@ Grown until one more growth phrase would overrun seven chunks, the order settles
 | signal | 19 | 7 | 138.8 | excessive |
 | aunt | 13 | 7 | 98.1 | strong |
 | petty | 12 | 7 | 97.5 | strong |
-| fiscal | 13 | 8 | 96.1 | strong |
 | hope | 17 | 7 | 94.5 | strong |
+| fiscal | 13 | 8 | 93.1 | strong |
 | vessels | 13 | 7 | 90.7 | strong |
 | camels | 7 | 7 | 69.8 | adequate |
 | answer | 9 | 2 | 42.2 | weak |
@@ -397,7 +397,7 @@ moths` where the frame is plural.
 Punctuation is real entropy and the poorest of the levers. A comma or nothing at five
 breaks is 5.0 bits; six marks at five breaks is 12.9. Both ask the reader to recall
 and type exact marks that most systems fold or reject, for less than two repeat
-frames that ask nothing. Capitalisation is the same trade and worse: one bit per
+frames that ask nothing. Capitalization is the same trade and worse: one bit per
 word, every one riding on an exact keystroke.
 
 `tools/shape_report.py` prints all three tables, plus each baseline phrase beside a
@@ -435,7 +435,7 @@ way.
 
 Five lists serve these shapes beyond the four content lists: 216 mass nouns (432 once
 cased), 8 conjunctions, 8 copulas, 7 weekdays and 1296 compound proper nouns. Mass
-nouns are never pluralised and never take a determiner; copulas are stored as lemmas
+nouns are never pluralized and never take a determiner; copulas are stored as lemmas
 and agree with their subject, including `i am`; an imperative verb keeps its base
 form; a proper noun carries its own determiner and number.
 
@@ -571,7 +571,7 @@ a margin no table here can bound.
 
 ### Rotation without mutation
 
-This is what the date key is for. In derived mode the secret is memorised once and
+This is what the date key is for. In derived mode the secret is memorized once and
 never changes; the date changes, and the phrase changes with it:
 
 ```
@@ -594,13 +594,13 @@ python tools/password_report.py --expiry 30 --rate 1e10
 ## Mixed case and normalizing text
 
 Content words are drawn from a list that holds both cases. A 1296-word list plus its
-1296 capitalised counterparts is 2592 entries — **exactly one more bit**, since
+1296 capitalized counterparts is 2592 entries — **exactly one more bit**, since
 doubling a list is one bit by definition. `--words 13` has seven content slots, so it
 carries 111.9 bits rather than 104.9.
 
 The capital is **drawn, not decided**. A phrase reading `our Galleries` holds a bit
-because the reader could not have predicted the capital. A rule — capitalise the
-first word, capitalise proper nouns — is predictable, applies equally to the
+because the reader could not have predicted the capital. A rule — capitalize the
+first word, capitalize proper nouns — is predictable, applies equally to the
 attacker, and is worth nothing. There is no arrangement that is both unpredictable
 and natural: either the dice choose the case and it must be remembered, or a rule
 chooses it and it carries no entropy.
@@ -616,7 +616,7 @@ reroll.
 
 ### The sentence capital
 
-The first word of a phrase is capitalised because it begins a sentence. That capital
+The first word of a phrase is capitalized because it begins a sentence. That capital
 is a rendering rule, not a draw, so a cased slot in first position gives up its bit
 openly: it draws one case only. A drawn capital there would be invisible — the reader
 cannot tell whether the dice chose it or the sentence did — and a bit nobody can
@@ -650,7 +650,7 @@ risked by drawing mixed case. The CLI prints both:
 
 ```
 entropy    111.9 bits (very strong); 75,304,949,475,632 years at 1e12 guesses/sec
-normalised 104.9 bits (very strong) if the receiving system normalises text
+normalized 104.9 bits (very strong) if the receiving system normalizes text
 ```
 
 Use `--lowercase` against a system known to normalize. It draws content words in one
@@ -663,7 +663,7 @@ Every claim elsewhere in this README — the comparison against random passwords
 rotation windows — is stated at the **normalized floor**, the entropy that survives
 case folding. Mixed case is upside, never the basis of a claim.
 
-Function words are never cased. A capitalised `The` in the middle of a phrase reads
+Function words are never cased. A capitalized `The` in the middle of a phrase reads
 as an error rather than a feature, and four determiners and two prepositions would
 add six bits that make the phrase harder to trust. Weekdays are excluded too: they
 are proper nouns already, so a lowercase `friday` would be the odd variant rather
@@ -673,12 +673,12 @@ still seven entries and the bit count is unchanged.
 
 ### The first person keeps its capital, and stays lowercase in the list
 
-`i` is the other word English capitalises regardless of position. It takes the
+`i` is the other word English capitalizes regardless of position. It takes the
 capital in `render` rather than in `_pronouns.py`, which is the opposite of the
 weekdays and deliberate:
 
 ```
-And I am calm          capitalised after a conjunction
+And I am calm          capitalized after a conjunction
 If I never lose        after a subordinator
 And it walks           every other pronoun is untouched
 ```
@@ -686,7 +686,7 @@ And it walks           every other pronoun is untouched
 `build_pools` sorts each list and `derive.choose` indexes into that order. Only one
 of the seven pronouns takes a capital, so a stored `I` would sort ahead of `he` and
 shift every index after it — rotating every derived phrase that draws a pronoun. The
-weekdays escaped this because all seven were capitalised together and sorted
+weekdays escaped this because all seven were capitalized together and sorted
 identically either way.
 
 A stored `I` would also break agreement. The renderer reads the entry by value to
@@ -697,7 +697,7 @@ belongs with.
 
 ### Adding words to a cased list
 
-**Never write a capitalised entry into a source list.** The source lists in
+**Never write a capitalized entry into a source list.** The source lists in
 `_nouns.py`, `_verbs.py`, `_adjectives.py`, `_adverbs.py` and `_mass.py` hold
 lowercase words only. `grammar.build_pools` applies the casing, pairing every word
 with its counterpart in the same pass.
@@ -778,12 +778,12 @@ That costs 0.54 bits against the full 32 and buys an affix that does not need qu
 The figure reported is the one for the set actually shipped — if the set is ever
 widened or narrowed, the bits move with it, and a test asserts they agree.
 
-### It survives normalisation
+### It survives normalization
 
 Unlike the drawn capitals in the phrase, the affix loses nothing to a system that
 folds case before comparing. Twenty-six uppercase letters are twenty-six distinct
 letters once lowercased, and the digit and the symbol are untouched. So `--words 13
---affix` is 126.6 bits, and 119.6 if the receiving system normalises — the whole 12.48
+--affix` is 126.6 bits, and 119.6 if the receiving system normalizes — the whole 12.48
 survives either way.
 
 ## Compound proper nouns
@@ -832,13 +832,13 @@ same. 34 entries are plural — mountain ranges, island groups, `the Great Lakes
 
 ### Single case
 
-Proper nouns are capitalised by nature, so they sit out the case doubling. A
+Proper nouns are capitalized by nature, so they sit out the case doubling. A
 lowercase `grand cayman` would be the odd variant rather than the marked one, which
 is the same reason weekdays are excluded. The list stays at 1296 and four dice, and
 carries no case bit.
 
 Both lists are named in `PROPER_SLOTS`, which is the single place the rule is
-written down: entries stored capitalised, and excluded from `CASED` for that reason.
+written down: entries stored capitalized, and excluded from `CASED` for that reason.
 A test walks both pools and fails on an entry that lost its capital.
 
 ### Subject agreement, corrected
@@ -856,8 +856,10 @@ The rule now is that the subject of a clause is its **first** nominal. A nominal
 after a preposition is inside a phrase and a nominal after a verb is an object, so
 neither takes over; a conjunction or subordinator opens a clause that may name a new
 subject, and carries the old one forward if it does not. That last part is what keeps
-`fiscal responsibility begins at youth and fades in college` agreeing across three
-clauses with one subject.
+`fiscal responsibility begins at youth has faded in college and returns in adulthood`
+agreeing across three clauses with one subject. Its one `and` reopens the role and no
+nominal arrives before `returns`, so the subject carries; the clause before it has no
+`and` at all, so the role never reopens and `college` cannot take it.
 
 The rule lives in `grammar.py` as three named sets — `NOMINAL`, `CLOSES_SUBJECT` and
 `OPENS_CLAUSE` — under a `Clause structure` comment that works the example through
@@ -871,7 +873,7 @@ agreement at all.
 ### A determiner never precedes a bare slot
 
 The same class of fault, found by looking for the rest of it. A determiner carries the
-number it forces, and `render` pluralises the noun after it. A bare slot has no plural
+number it forces, and `render` pluralizes the noun after it. A bare slot has no plural
 to give: `many carbon` is ungrammatical, and a `these` in front of a compound proper
 noun contradicts the number the entry already carries. The renderer would produce
 either without complaint.
@@ -896,10 +898,151 @@ that parses a user-supplied phrase, matches each word to a slot, and reports the
 it would have carried is a natural next step. Until then this generates phrases and
 does not judge them.
 
+## Verb forms
+
+Two baselines needed a verb form the generator could not build, and one needed a
+polarity it could not express:
+
+```
+fiscal   fiscal responsibility begins at youth IS LOST in college and returns in adulthood
+cayman   we ARE VACATIONING in grand cayman
+smoky    the great smoky mountains DON'T smell like marshmallows
+```
+
+`fiscal` settled for a third coordinated finite clause, `cayman` for a finite verb,
+and `smoky` rendered the opposite of what it meant. All three shapes were right; the
+verb forms were not.
+
+None of the three costs a bit. A participle is an inflection of a verb already drawn,
+so it is a spelling rule of the same kind as `a`/`an`, and polarity is written into
+the shape, which is public. What they buy is reach: three more ways to say a thing
+inside the same seven-chunk budget.
+
+### The perfect, not the passive
+
+`is lost` is a passive, and a passive needs a transitive verb. The verb list carries
+no transitivity tag and a good deal of the list is intransitive, so a passive slot
+drawing from it would produce `is arrived` and `is blossomed` as readily as `is lost`.
+
+That is not a hypothetical. A hundred verbs were drawn from the list with a fixed
+seed and read one at a time, asking only whether `is <participle>` is English.
+Seventeen were not: *abide, battle, blossom, blush, brood, bulge, compete, escape,
+hop, hope, overflow, proceed, seem, shimmer, sit, stare, trek*. Roughly one verb in
+six, and a phrase using the slot draws one — ungrammatical, not merely odd, and the
+generator already asks the reader to forgive enough.
+
+The perfect has no such requirement. `have` plus a past participle is grammatical for
+every verb in the list, transitive or not, and it needs exactly the machinery the
+passive would have needed:
+
+```
+Fiscal responsibility begins at youth has faded in college and returns in adulthood
+```
+
+So the past participle is built and the perfect is what spends it. Fixing the passive
+means tagging 1296 verbs for transitivity, which is a word-list job rather than a
+grammar one.
+
+### Past participles
+
+A table and five rules. The table holds 104 irregulars — `lose` → `lost`, `write` →
+`written`, `break` → `broken` — sized like `IRREGULAR_PLURALS`, which holds 36, and a
+test asserts every entry is a verb the list actually contains.
+
+The rules cover the rest. Three of the five are shared with the present participle,
+so they are written once and read twice:
+
+| rule | past | present |
+|---|---|---|
+| final `e` | `fade` → `faded` | `fade` → `fading` |
+| final `c` takes a `k` | `mimic` → `mimicked` | `mimic` → `mimicking` |
+| doubled final consonant | `trip` → `tripped` | `trip` → `tripping` |
+| consonant + `y` | `carry` → `carried` | `carry` → `carrying` |
+| `i` and `e` before `ing` | — | `tie` → `tying` |
+
+The doubling rule is the one that can go wrong quietly. A single consonant after a
+single vowel doubles when the syllable carrying it is stressed, and nothing in the
+spelling of an English word records where the stress falls. So the rule is split: a
+one-syllable verb is stressed on its only syllable and is read off the shape of the
+word, and the 20 longer verbs in the list that take the stress at the end are named in
+`FINAL_STRESS`. 114 of the 1296 verbs double, and the count is asserted — a verb added
+to `FINAL_STRESS` that is not of the right shape would not change it, and would be
+caught.
+
+Two spellings need saying out loud. `y` counts as a vowel for the letter before the
+final one, which is what keeps `kayak` from becoming *kayakked*. And `qu` is a
+consonant cluster that English spells with a vowel letter, so the tail of `equip` is
+the same shape as `trip` and doubles the same way.
+
+### Progressives
+
+`be` plus a present participle, which reaches `are vacationing`:
+
+```
+We are vacationing in Grand Cayman
+```
+
+The auxiliary is fixed by the construction rather than drawn. Only `be` forms a
+progressive, and the copula list holds eight lemmas — `become`, `feel`, `look`,
+`remain`, `seem`, `sound`, `stay` and `be` — so drawing one would give `we seem
+vacationing`. The progressive of a stative verb reads oddly, `is needing` and `is
+wanting`, but it is marked rather than ill-formed, which is the difference between
+this and the passive.
+
+### Negation
+
+`do not` plus the base verb, agreeing with the subject exactly as the verb would have:
+
+```
+The Great Smoky Mountains do not smell like marshmallows
+```
+
+English hangs the negative on the first auxiliary of the verb phrase. A copula is its
+own auxiliary and a perfect or progressive brought one, so `not` simply follows it —
+`is not`, `has not faded`, `are not vacationing`. A bare finite verb has none, so `do`
+is supplied, and it takes the agreement the main verb then gives up: `does not smell`,
+never *does not smells*.
+
+**No contraction.** `don't` carries an apostrophe, and the word lists deliberately
+hold no punctuation a user has to type. `do not` matches the rest of the output, and a
+test renders every structure the generator may draw and fails on an apostrophe
+anywhere in the result.
+
+**Polarity is not drawn.** A shape either negates or it does not, and the shape is
+public, so negation is worth zero bits. It could have been a coin — one bit at no
+chunk cost, which is the bargain the determiners strike — and that was not taken. A
+drawn polarity leaves the reader unable to predict whether the phrase they are
+memorizing says a thing or its opposite, which is the one thing the shapes protect.
+
+### What the markers cost, and why `--words` never uses them
+
+A slot written `verb!` renders its verb phrase in the negative; `perfect` and
+`progressive` draw from the verb list and render two words. Each is still one draw and
+one chunk, and worth exactly what a `verb` slot is worth:
+
+| slot | renders | words | chunks | bits |
+|---|---|---|---|---|
+| `verb` | `smells` | 1 | 1 | 11.34 |
+| `verb!` | `do not smell` | 3 | 1 | 11.34 |
+| `copula!` | `is not` | 2 | 0 | 3.00 |
+| `perfect` | `has faded` | 2 | 1 | 11.34 |
+| `perfect!` | `has not faded` | 3 | 1 | 11.34 |
+| `progressive` | `is vacationing` | 2 | 1 | 11.34 |
+| `progressive!` | `is not vacationing` | 3 | 1 | 11.34 |
+
+Which is why `--words N` never builds one. The planner takes the most bits a length
+will carry, and an auxiliary spends a word on nothing; `SHOWS` cannot seat one either,
+because every entry there has to be free at its length and an auxiliary never is.
+`perfect` and `progressive` are shape-only slots, like the repeat frame — reachable
+through `--shape` and through the default draw, which promise bits rather than a
+count. A test asserts both halves of that: the two slots are the only ones `--words`
+cannot reach, and the reason is the width they cost against the bits they do not buy.
+
+
 ## Word lists
 
 Thirteen lists, and they are not one kind of thing. Four are large enough that
-membership is a judgement call and the size is a constraint. Five are closed classes
+membership is a judgment call and the size is a constraint. Five are closed classes
 where English decides the contents and there is nothing to choose. The rest sit
 between.
 
@@ -914,7 +1057,7 @@ between.
 | pronoun, weekday | 7 each | 7 | 2 | 2.81 | English |
 
 "Drawn from" is larger than "entries" wherever a list is cased — each word is paired
-with its capitalised counterpart, so 1296 written words are 2592 draws — and where
+with its capitalized counterpart, so 1296 written words are 2592 draws — and where
 a determiner is tagged for number, which splits most of them in two.
 
 ### The four content lists
@@ -924,7 +1067,7 @@ not: an entry that renders as two words would break the exact-length guarantee
 `--words` makes.
 
 **Nouns** are countable singulars, which is the rule that does the most work. Every
-entry has to take a plural, because the renderer pluralises it behind a plural
+entry has to take a plural, because the renderer pluralizes it behind a plural
 determiner, and every entry has to survive a singular determiner, because it sits
 behind one in most structures. That excludes pronouns and determiners, plural-only
 words like *scissors* and *politics*, and mass nouns, which moved to a list of their
@@ -962,7 +1105,7 @@ language, not like the padding.
 216 words as written and 432 once cased, so four dice. They exist because making the
 noun list countable dropped 134 uncountable words, and the phrases that wanted them —
 *fiscal responsibility begins at youth* — are among the more memorable the generator
-builds. Rather than lose them, they became a slot with its own grammar: a mass noun is never pluralised and
+builds. Rather than lose them, they became a slot with its own grammar: a mass noun is never pluralized and
 never takes a determiner, so it never meets the rule that got it dropped.
 
 ### Proper nouns
@@ -980,8 +1123,8 @@ three, 30 four, two five, and one — *the Democratic Republic of the Congo* —
 Length buys nothing. A name is one draw from 1296 however long it is, so *Tokyo* and
 *the Great Smoky Mountains* are worth exactly the same.
 
-**The judgement call worth recording:** entries were biased toward the globally
-recognisable, and the list is **not** region-neutral. A reader in one country will
+**The judgment call worth recording:** entries were biased toward the globally
+recognizable, and the list is **not** region-neutral. A reader in one country will
 find more of it memorable than a reader in another. That affects the memorability
 claim this project is built on; it leaves the entropy claim untouched, because 1296
 names are 1296 names whether or not you have heard of them.
@@ -1012,7 +1155,7 @@ Conjunctions and copulas hold eight each, subordinators eight, pronouns and week
 seven. There is no selection rule for these, which is the point — the list is the
 class. Copulas are stored as lemmas and agree with their subject: *be* renders as
 *is* or *are* and the rest take the ordinary third-person *-s*. Weekdays are stored
-capitalised, as English writes them, and carry no case bit for the same reason
+capitalized, as English writes them, and carry no case bit for the same reason
 proper nouns do not: a lowercase *tuesday* would be the odd form, not the marked
 one.
 
@@ -1029,7 +1172,7 @@ them, and they held those sizes until the rewrite.
 
 The diceware rewrite expanded them rather than replacing them. Nothing was imported
 to reach 1296; the additions were written the same way the originals were. What
-followed was customisation, and it is all in the history, in order: padded to 1296 entries each;
+followed was customization, and it is all in the history, in order: padded to 1296 entries each;
 cut down to single-word entries — *mess up*, *due to* and *according to* were the
 only three carrying a space; stripped of the 197 noun entries that were not countable
 singulars; and finally thirteen entries swapped out for baseline vocabulary.
@@ -1044,7 +1187,7 @@ from Diceware's, or from a frequency corpus, and none carries a third-party noti
 because none is owed one. The sizes coincide with theirs — EFF's short list is also
 1296 words — because both count in powers of six, not because either was taken from
 the other. The whole vocabulary is the repository owner's own work, and the MIT
-licence on it is the only one that applies.
+license on it is the only one that applies.
 
 ### What is enforced
 
@@ -1058,16 +1201,24 @@ Most of the rules above are tests rather than good intentions:
 | every entry lowercase, one word, hyphens only | `WordLists.test_words_are_lowercase`, `test_no_entry_carries_a_space` |
 | no pronouns or determiners among the nouns | `WordLists.test_nouns_are_not_pronouns_or_determiners` |
 | no plural-only nouns | `WordLists.test_no_noun_is_already_plural` |
-| every noun pluralises to a real word | `Pluralization.test_every_noun_pluralizes_to_a_word` |
+| every noun pluralizes to a real word | `Pluralization.test_every_noun_pluralizes_to_a_word` |
 | no `-ingly` adverb in the adjective list | `WordLists.test_no_adjective_is_adverb_only` |
 | every verb has a distinct third-person form | `Conjugation.test_every_verb_conjugates_to_a_distinct_form` |
 | no phrasal verb in the list | `Conjugation.test_no_verb_in_the_list_is_phrasal` |
 | mass nouns stay bare and singular | `NewSlots.test_mass_and_weekday_stay_bare_and_singular` |
 | the sizes quoted above | `DocumentedFigures.test_the_readme_quotes_the_list_sizes` |
 | every list reaches the audit tool | `WordLists.test_the_audit_covers_every_list` |
+| American spelling, in the lists and in the prose | `AmericanSpelling.test_the_word_lists_are_american_too`, `test_no_british_spelling_survives_in_prose` |
+
+Spelling is American throughout — the word lists, the README, the code and its
+comments. The check is a denylist rather than a rule, because there is no rule: `-ise`
+is right in *surprise* and wrong in the `-ize` verbs, and only a dictionary knows
+which. It holds the forms that were actually in the repository rather than guessing at
+ones nobody has written, and it reads its own file too, so the list is built from the
+American spellings rather than written out.
 
 What is not enforced is the part that needs a reader: whether a noun is a word
-anybody would want to remember, whether the proper nouns are recognisable outside
+anybody would want to remember, whether the proper nouns are recognizable outside
 one hemisphere, whether an adverb earns its place. Those are review, not assertion.
 
 `tools/audit_wordlists.py` reports all thirteen: size, entropy, duplicates, multiword
@@ -1081,9 +1232,8 @@ Recorded as issues rather than left in the margins:
 
 | | |
 |---|---|
-| [#12](https://github.com/ncarsner/passphrase-cipher/issues/12) | Past participles — `is lost in college`, `are vacationing` |
-| [#13](https://github.com/ncarsner/passphrase-cipher/issues/13) | Negation — `do not smell` |
 | [#14](https://github.com/ncarsner/passphrase-cipher/issues/14) | Validate a phrase the user chose |
+| [#37](https://github.com/ncarsner/passphrase-cipher/issues/37) | `went` is in the verb list and is not a base form |
 | [#18](https://github.com/ncarsner/passphrase-cipher/issues/18) | Mixed case at 50/50 is visual noise, not distinctiveness |
 
 Three baselines cannot be reproduced at all, and not for want of grammar. `hope`

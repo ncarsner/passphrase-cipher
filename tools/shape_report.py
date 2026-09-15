@@ -35,14 +35,15 @@ def main():
                         help="chunks a reader is expected to hold, default 7")
     args = parser.parse_args()
 
-    pools = grammar.build_pools(mixed_case=False)  # the normalised floor
+    pools = grammar.build_pools(mixed_case=False)  # the normalized floor
     stream = derive.RandomStream()
     shapes = {name: (grammar.structure_bits(s, pools), grammar.chunks(s))
               for name, s in grammar.SHAPES.items()}
 
     print(f"as written, ranked by total bits (budget {args.budget} chunks)\n")
     print("slots, not words: a proper noun is one slot and one chunk spread over 1.8 words\n"
-          "on average, so a shape using one renders longer than its slot count.\n")
+          "on average, and a perfect, a progressive or a negated verb spends a word on an\n"
+          "auxiliary, so a shape using any of them renders longer than its slot count.\n")
     print(HEADER + " fits")
     for name in sorted(shapes, key=lambda n: -shapes[n][0]):
         bits, count = shapes[name]

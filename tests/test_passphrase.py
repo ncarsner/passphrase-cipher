@@ -385,6 +385,199 @@ class Conjugation(unittest.TestCase):
             self.assertTrue(form.startswith(stem), f"{base} -> {form}")
 
 
+class Participles(unittest.TestCase):
+    """A participle is a spelling of a verb already drawn: no draw, no bits, no chunk."""
+
+    def setUp(self):
+        self.verbs = grammar.build_pools(mixed_case=False)["verb"]
+
+    def test_the_regular_past_participle_is_ed(self):
+        for base, expected in (("fade", "faded"), ("kick", "kicked"), ("vacation", "vacationed"),
+                               ("agree", "agreed"), ("ski", "skied")):
+            self.assertEqual(grammar.past_participle(base), expected)
+
+    def test_the_regular_present_participle_is_ing(self):
+        for base, expected in (("vacation", "vacationing"), ("kick", "kicking"),
+                               ("fade", "fading"), ("queue", "queuing"), ("ski", "skiing")):
+            self.assertEqual(grammar.present_participle(base), expected)
+
+    def test_consonant_y_becomes_ied_but_keeps_its_y_before_ing(self):
+        for base, past, present in (("carry", "carried", "carrying"), ("fly", "flown", "flying"),
+                                    ("ply", "plied", "plying"), ("play", "played", "playing")):
+            self.assertEqual(grammar.past_participle(base), past)
+            self.assertEqual(grammar.present_participle(base), present)
+
+    def test_an_i_and_an_e_cannot_stand_before_another_i(self):
+        self.assertEqual(grammar.present_participle("tie"), "tying")
+        self.assertEqual(grammar.present_participle("lie"), "lying")
+        self.assertEqual(grammar.past_participle("tie"), "tied")
+
+    def test_a_double_e_is_not_dropped(self):
+        for base in ("see", "agree", "disagree", "guarantee"):
+            self.assertTrue(grammar.present_participle(base).endswith("eeing"), base)
+
+    def test_a_c_needs_a_k_to_keep_its_sound(self):
+        for base, past, present in (("mimic", "mimicked", "mimicking"),
+                                    ("frolic", "frolicked", "frolicking")):
+            self.assertEqual(grammar.past_participle(base), past)
+            self.assertEqual(grammar.present_participle(base), present)
+
+    def test_the_last_consonant_doubles_only_under_stress(self):
+        for base, past in (("trip", "tripped"), ("trek", "trekked"), ("refer", "referred"),
+                           ("regret", "regretted"), ("program", "programmed")):
+            self.assertEqual(grammar.past_participle(base), past)
+        # Stress on an earlier syllable, so nothing doubles. "kayak" is here because
+        # its y spells a vowel: read as a consonant it would come out "kayakked".
+        for base, past in (("travel", "traveled"), ("target", "targeted"),
+                           ("focus", "focused"), ("kayak", "kayaked")):
+            self.assertEqual(grammar.past_participle(base), past)
+
+    def test_qu_is_a_consonant_cluster_spelled_with_a_vowel(self):
+        self.assertEqual(grammar.past_participle("equip"), "equipped")
+        self.assertEqual(grammar.present_participle("equip"), "equipping")
+        self.assertEqual(grammar.past_participle("conquer"), "conquered")
+
+    def test_irregulars(self):
+        for base, past in (("lose", "lost"), ("write", "written"), ("break", "broken"),
+                           ("go", "gone"), ("cut", "cut"), ("understand", "understood")):
+            self.assertEqual(grammar.past_participle(base), past)
+            # Only the stem is irregular, and -ing leaves the stem alone.
+            self.assertTrue(grammar.present_participle(base).endswith("ing"), base)
+
+    def test_every_irregular_is_a_verb_in_the_list(self):
+        stray = sorted(w for w in grammar.IRREGULAR_PARTICIPLES if w not in self.verbs)
+        self.assertEqual(stray, [], f"irregulars with no verb: {stray}")
+
+    def test_every_verb_in_the_list_yields_both_participles(self):
+        for base in self.verbs:
+            for form in (grammar.past_participle(base), grammar.present_participle(base)):
+                self.assertRegex(form, r"^[a-z]+$", base)
+
+    def test_regular_verbs_keep_their_stem(self):
+        for base in self.verbs:
+            present = grammar.present_participle(base)
+            self.assertTrue(present.endswith("ing"), base)
+            if base not in grammar.IRREGULAR_PARTICIPLES:
+                past = grammar.past_participle(base)
+                self.assertTrue(past.endswith("ed"), f"{base} -> {past}")
+                # Each rule removes at most the final letter before adding its ending.
+                self.assertTrue(past.startswith(base[:-1]), f"{base} -> {past}")
+            self.assertTrue(present.startswith(base[:-2]), f"{base} -> {present}")
+
+    def test_every_verb_in_the_list_takes_a_stem_the_rules_can_read(self):
+        # The doubling rule is the one that can go wrong silently, so the verbs it
+        # fires on are counted rather than trusted: a verb quietly added to
+        # FINAL_STRESS that is not of the shape would not change this number.
+        doubling = [v for v in self.verbs if grammar.doubles_final_consonant(v)]
+        self.assertEqual(len(doubling), 114)
+        self.assertTrue(set(grammar.FINAL_STRESS) <= set(doubling))
+        self.assertTrue(set(grammar.FINAL_STRESS) <= set(self.verbs))
+
+    def test_phrasal_verbs_inflect_the_head(self):
+        self.assertEqual(grammar.past_participle("mess up"), "messed up")
+        self.assertEqual(grammar.present_participle("mess up"), "messing up")
+
+    def test_a_capital_survives_inflection(self):
+        self.assertEqual(grammar.past_participle("Fade"), "Faded")
+        self.assertEqual(grammar.present_participle("Fade"), "Fading")
+        self.assertEqual(grammar.past_participle("Lose"), "Lost")
+
+    def test_the_perfect_supplies_have_and_the_progressive_be(self):
+        self.assertEqual(grammar.render(("mass", "perfect"), ["fortune", "fade"]),
+                         "Fortune has faded")
+        self.assertEqual(grammar.render(("bare_plural", "perfect"), ["camel", "fade"]),
+                         "Camels have faded")
+        self.assertEqual(grammar.render(("pronoun", "progressive"), ["i", "vacation"]),
+                         "I am vacationing")
+        self.assertEqual(grammar.render(("pronoun", "progressive"), ["they", "vacation"]),
+                         "They are vacationing")
+
+    def test_the_auxiliary_is_fixed_by_the_construction_not_drawn(self):
+        # Six of the eight copulas cannot head either construction -- "we seem
+        # vacationing" -- so neither slot reads the copula list at all.
+        pools = grammar.build_pools(mixed_case=False)
+        self.assertIn(grammar.PROGRESSIVE_AUXILIARY, pools["copula"])
+        self.assertNotIn(grammar.PERFECT_AUXILIARY, pools["copula"])
+        for slot in ("perfect", "progressive"):
+            self.assertEqual(pools[slot], pools["verb"])
+
+    def test_a_construction_costs_a_word_and_is_worth_what_a_verb_is(self):
+        pools = grammar.build_pools()
+        for slot in ("perfect", "progressive"):
+            self.assertEqual(grammar.slot_width(slot), 2)
+            self.assertEqual(grammar.chunks((slot,)), grammar.chunks(("verb",)))
+            self.assertEqual(grammar.structure_bits((slot,), pools),
+                             grammar.structure_bits(("verb",), pools))
+
+
+class Negation(unittest.TestCase):
+    """Polarity is set by the shape, so it is public and worth nothing -- by design."""
+
+    def test_a_bare_verb_borrows_do_and_gives_up_its_own_agreement(self):
+        self.assertEqual(grammar.render(("mass", "verb!"), ["fortune", "fade"]),
+                         "Fortune does not fade")
+        self.assertEqual(grammar.render(("bare_plural", "verb!"), ["camel", "fade"]),
+                         "Camels do not fade")
+        self.assertEqual(grammar.render(("pronoun", "verb!"), ["i", "fade"]),
+                         "I do not fade")
+
+    def test_a_copula_negates_directly(self):
+        for word, expected in (("it", "It is not soft"), ("they", "They are not soft"),
+                               ("i", "I am not soft")):
+            self.assertEqual(grammar.render(("pronoun", "copula!", "adjective"),
+                                            [word, "be", "soft"]), expected)
+
+    def test_an_auxiliary_already_there_carries_the_negative(self):
+        self.assertEqual(grammar.render(("mass", "perfect!"), ["fortune", "fade"]),
+                         "Fortune has not faded")
+        self.assertEqual(grammar.render(("pronoun", "progressive!"), ["they", "vacation"]),
+                         "They are not vacationing")
+
+    def test_an_imperative_borrows_the_bare_do(self):
+        self.assertEqual(grammar.render(("imperative!", "preposition", "mass"),
+                                        ["believe", "in", "fortune"]),
+                         "Do not believe in fortune")
+
+    def test_negating_costs_no_bits_and_no_chunk(self):
+        pools = grammar.build_pools()
+        for slot in grammar.NEGATIVE_WORDS:
+            negative = slot + grammar.NEGATION
+            self.assertEqual(grammar.base_slot(negative), slot)
+            self.assertTrue(grammar.negated(negative))
+            self.assertFalse(grammar.negated(slot))
+            self.assertEqual(grammar.chunks((negative,)), grammar.chunks((slot,)))
+            self.assertEqual(grammar.structure_bits((negative,), pools),
+                             grammar.structure_bits((slot,), pools))
+
+    def test_a_negated_slot_renders_the_width_it_claims(self):
+        pools = grammar.build_pools()
+        stream = derive.RandomStream()
+        for slot in grammar.NEGATIVE_WORDS:
+            for subject in (("mass",), ("bare_plural",), ("pronoun",)):
+                structure = subject + (slot + grammar.NEGATION,)
+                phrase = grammar.render(structure, grammar.compose(structure, pools, stream))
+                self.assertEqual(len(phrase.split()), grammar.word_count(structure),
+                                 f"{structure}: {phrase}")
+
+    def test_only_a_verb_phrase_can_be_negated(self):
+        for slot in ("noun", "adjective", "preposition", "proper"):
+            with self.assertRaises(KeyError, msg=slot):
+                grammar.slot_width(slot + grammar.NEGATION)
+
+    def test_the_shape_carries_the_negative_its_baseline_had(self):
+        self.assertIn("verb" + grammar.NEGATION, grammar.SHAPES["smoky"])
+        self.assertIn("don't", grammar.BASELINES["smoky"])
+
+    def test_nothing_the_generator_renders_needs_an_apostrophe(self):
+        # The lists deliberately hold no punctuation a user must type, and "do not"
+        # rather than "don't" is what keeps negation inside that rule.
+        pools = grammar.build_pools()
+        stream = derive.RandomStream()
+        for structure in grammar.candidate_structures():
+            phrase = grammar.render(structure, grammar.compose(structure, pools, stream))
+            self.assertNotIn("'", phrase, "-".join(structure))
+
+
 class Dice(unittest.TestCase):
     def test_dice_needed_covers_each_list(self):
         self.assertEqual(dice.dice_needed(6 ** 4), 4)
@@ -477,12 +670,18 @@ class NewSlots(unittest.TestCase):
             self.assertEqual(self.pools[slot], self.pools[source], slot)
 
     def test_copula_agrees_with_its_subject(self):
-        self.assertEqual(grammar.inflect_copula("be", grammar.SINGULAR), "is")
-        self.assertEqual(grammar.inflect_copula("be", grammar.PLURAL), "are")
-        self.assertEqual(grammar.inflect_copula("seem", grammar.SINGULAR), "seems")
-        self.assertEqual(grammar.inflect_copula("seem", grammar.PLURAL), "seem")
+        self.assertEqual(grammar.inflect_finite("be", grammar.SINGULAR), "is")
+        self.assertEqual(grammar.inflect_finite("be", grammar.PLURAL), "are")
+        self.assertEqual(grammar.inflect_finite("seem", grammar.SINGULAR), "seems")
+        self.assertEqual(grammar.inflect_finite("seem", grammar.PLURAL), "seem")
 
-    def test_bare_plural_pluralises_and_governs_the_verb(self):
+    def test_an_auxiliary_agrees_by_the_same_rule(self):
+        for lemma, singular, plural in (("have", "has", "have"), ("do", "does", "do")):
+            self.assertEqual(grammar.inflect_finite(lemma, grammar.SINGULAR), singular)
+            self.assertEqual(grammar.inflect_finite(lemma, grammar.PLURAL), plural)
+            self.assertEqual(grammar.inflect_finite(lemma, grammar.FIRST), plural)
+
+    def test_bare_plural_pluralizes_and_governs_the_verb(self):
         structure = ("bare_plural", "verb")
         self.assertEqual(grammar.render(structure, ["camel", "kick"]), "Camels kick")
 
@@ -521,7 +720,7 @@ class NewSlots(unittest.TestCase):
             for slot in structure:
                 if grammar.repeats(slot):
                     continue
-                self.assertIn(slot, self.pools, f"{name}: {slot}")
+                self.assertIn(grammar.base_slot(slot), self.pools, f"{name}: {slot}")
             self.assertGreater(grammar.chunks(structure), 0, name)
             self.assertLess(grammar.chunks(structure), len(structure) + 1, name)
 
@@ -532,9 +731,9 @@ class NewSlots(unittest.TestCase):
             if "proper" in structure:
                 # A proper noun is one draw and one chunk, spread over one word or
                 # several: "Tokyo" and "the Great Smoky Mountains" cost the same.
-                self.assertGreaterEqual(rendered, len(structure), name)
+                self.assertGreaterEqual(rendered, grammar.word_count(structure), name)
             else:
-                self.assertEqual(rendered, len(structure), name)
+                self.assertEqual(rendered, grammar.word_count(structure), name)
 
 
 class Pluralization(unittest.TestCase):
@@ -617,7 +816,7 @@ class RotationGranularity(unittest.TestCase):
         keys = {functions.date_key(self.DAY.replace(hour=hour), "hour") for hour in range(24)}
         self.assertEqual(len(keys), 24)
 
-    def test_the_key_never_names_a_neighbouring_day(self):
+    def test_the_key_never_names_a_neighboring_day(self):
         for hour in range(24):
             key = functions.date_key(self.DAY.replace(hour=hour), "day")
             self.assertIn("thursday", key, hour)
@@ -879,7 +1078,7 @@ class RecallBudget(unittest.TestCase):
                 if grammar.repeats(slot):
                     self.assertLess(int(slot[1:]), len(grammar.SHAPES[name]), f"{name}: {slot}")
                 else:
-                    self.assertIn(slot, self.pools, f"{name}: {slot}")
+                    self.assertIn(grammar.base_slot(slot), self.pools, f"{name}: {slot}")
 
     def test_growing_never_overruns_the_budget(self):
         for budget in (4, 7, 9, 12):
@@ -923,9 +1122,11 @@ class RecallBudget(unittest.TestCase):
             phrase = grammar.render(grown, grammar.compose(grown, self.pools, stream))
             # One slot is one draw and one chunk. A proper noun spends several words
             # on it, so the rendered length is at least the slot count, never less.
-            self.assertGreaterEqual(len(phrase.split()), len(grown), f"{name}: {phrase}")
+            self.assertGreaterEqual(len(phrase.split()), grammar.word_count(grown),
+                                    f"{name}: {phrase}")
             if not any(slot == "proper" for slot in grown):
-                self.assertEqual(len(phrase.split()), len(grown), f"{name}: {phrase}")
+                self.assertEqual(len(phrase.split()), grammar.word_count(grown),
+                                 f"{name}: {phrase}")
 
 
 class RepeatAgreement(unittest.TestCase):
@@ -968,8 +1169,8 @@ class PronounAgreement(unittest.TestCase):
             rendered = grammar.render(("pronoun", "copula"), [word, "be"])
             self.assertIn(rendered.split()[1], ("am", "is", "are"), rendered)
 
-    def test_the_first_person_pronoun_is_capitalised_away_from_position_zero(self):
-        """Position zero proves nothing -- render capitalises the first word anyway."""
+    def test_the_first_person_pronoun_is_capitalized_away_from_position_zero(self):
+        """Position zero proves nothing -- render capitalizes the first word anyway."""
         self.assertEqual(grammar.render(("conjunction", "pronoun", "copula", "adjective"),
                                         ["and", "i", "be", "calm"]), "And I am calm")
         self.assertEqual(grammar.render(("subordinator", "pronoun", "adverb", "verb"),
@@ -1011,7 +1212,8 @@ class Baselines(unittest.TestCase):
 
     def test_a_shape_is_no_longer_than_its_baseline(self):
         for name, phrase in grammar.BASELINES.items():
-            self.assertLessEqual(len(grammar.SHAPES[name]), len(phrase.split()), name)
+            self.assertLessEqual(grammar.word_count(grammar.SHAPES[name]),
+                                 len(phrase.split()), name)
 
     def test_the_readme_quotes_every_baseline(self):
         readme = (Path(__file__).resolve().parent.parent / "README.md").read_text()
@@ -1096,7 +1298,7 @@ class RotationWindows(unittest.TestCase):
 class RotationThresholds(unittest.TestCase):
     """The window a secret outlasts is derived from its bits, never chosen.
 
-    Measured against the normalised floor, the entropy that survives a system
+    Measured against the normalized floor, the entropy that survives a system
     which folds case before comparing.
     """
 
@@ -1230,13 +1432,13 @@ class MixedCase(unittest.TestCase):
         self.assertEqual(grammar.render(("article", "noun"), [singular, "apple"]), "An apple")
         self.assertEqual(grammar.render(("article", "noun"), [singular, "Moth"]), "A Moth")
 
-    def test_normalising_text_costs_one_bit_per_content_word(self):
+    def test_normalizing_text_costs_one_bit_per_content_word(self):
         structure = grammar.structure_of_length(13)
         mixed = grammar.structure_bits(structure, self.mixed)
         folded = grammar.structure_bits(structure, self.lower)
         self.assertAlmostEqual(mixed - folded, grammar.chunks(structure), places=9)
 
-    def test_normalising_text_cannot_cost_more_than_it_added(self):
+    def test_normalizing_text_cannot_cost_more_than_it_added(self):
         """The worst case is the lowercase figure, never worse than it."""
         for words in range(2, 25):
             structure = grammar.structure_of_length(words)
@@ -1259,7 +1461,7 @@ class MixedCase(unittest.TestCase):
             main.main(["--words", "13"])
         finally:
             sys.stdout, sys.stderr = stdout, stderr
-        self.assertIn("normalised", errors.getvalue())
+        self.assertIn("normalized", errors.getvalue())
 
     def test_lowercase_flag_suppresses_the_second_figure(self):
         errors = io.StringIO()
@@ -1269,11 +1471,11 @@ class MixedCase(unittest.TestCase):
             main.main(["--words", "13", "--lowercase"])
         finally:
             sys.stdout, sys.stderr = stdout, stderr
-        self.assertNotIn("normalised", errors.getvalue())
+        self.assertNotIn("normalized", errors.getvalue())
 
 
 class SentenceCase(unittest.TestCase):
-    """The first word is capitalised because it starts a sentence, not because it was drawn."""
+    """The first word is capitalized because it starts a sentence, not because it was drawn."""
 
     def setUp(self):
         self.pools = grammar.build_pools()
@@ -1325,7 +1527,7 @@ class SentenceCase(unittest.TestCase):
         for structure in grammar.STRUCTURES:
             self.assertNotIn(structure[0], grammar.CASED, "-".join(structure))
 
-    def test_a_drawn_word_is_never_capitalised_in_first_position(self):
+    def test_a_drawn_word_is_never_capitalized_in_first_position(self):
         stream = derive.RandomStream()
         structure = ("bare_plural", "verb")
         for _ in range(200):
@@ -1367,7 +1569,7 @@ class ProperNouns(unittest.TestCase):
             name, number = entry
             self.assertIn(number, (grammar.SINGULAR, grammar.PLURAL), name)
 
-    def test_every_name_is_capitalised_after_any_determiner(self):
+    def test_every_name_is_capitalized_after_any_determiner(self):
         for name, _ in self.proper:
             head = name[4:] if name.startswith("the ") else name
             self.assertTrue(head[:1].isupper(), name)
@@ -1428,11 +1630,11 @@ class ProperNouns(unittest.TestCase):
             grammar.render(grammar.SHAPES["smoky"],
                            [("the Great Smoky Mountains", grammar.PLURAL), "smell", "like",
                             "marshmallow"]),
-            "The Great Smoky Mountains smell like marshmallow")
+            "The Great Smoky Mountains do not smell like marshmallow")
         self.assertEqual(
             grammar.render(grammar.SHAPES["cayman"],
-                           ["we", "visit", "in", ("Grand Cayman", grammar.SINGULAR)]),
-            "We visit in Grand Cayman")
+                           ["we", "vacation", "in", ("Grand Cayman", grammar.SINGULAR)]),
+            "We are vacationing in Grand Cayman")
 
     def test_a_proper_slot_is_one_chunk_however_many_words(self):
         self.assertEqual(grammar.chunks(("proper",)), 1)
@@ -1467,12 +1669,23 @@ class SubjectAgreement(unittest.TestCase):
         self.assertEqual(grammar.render(structure, words), "Camels rest while the clock ticks")
 
     def test_a_clause_without_a_new_subject_carries_the_old_one(self):
+        # Both ways a clause carries the subject forward, in one shape. "and" reopens
+        # the role and nothing claims it before "return"; the clause before it has no
+        # conjunction, so the role never reopens and "college" cannot take it. Either
+        # way "responsibility" is still the subject at the end.
         structure = grammar.SHAPES["fiscal"]
-        words = ["fiscal", "responsibility", "begin", "at", "youth", "and", "fade", "in",
+        words = ["fiscal", "responsibility", "begin", "at", "youth", "fade", "in",
                  "college", "and", "return", "in", "adulthood"]
         self.assertEqual(
             grammar.render(structure, words),
-            "Fiscal responsibility begins at youth and fades in college and returns in adulthood")
+            "Fiscal responsibility begins at youth has faded in college "
+            "and returns in adulthood")
+
+    def test_a_coordinated_clause_carries_the_subject_with_no_conjunction(self):
+        structure = ("bare_plural", "verb", "perfect", "preposition", "mass")
+        words = ["camel", "rest", "fade", "in", "college"]
+        self.assertEqual(grammar.render(structure, words),
+                         "Camels rest have faded in college")
 
     def test_every_baseline_shape_renders_its_own_baseline_agreement(self):
         structure = grammar.SHAPES["aunt"]
@@ -1498,8 +1711,8 @@ class ClauseSets(unittest.TestCase):
 
     def test_a_slot_that_governs_agreement_is_classified(self):
         classified = set(grammar.NOMINAL) | set(grammar.CLOSES_SUBJECT) | set(grammar.OPENS_CLAUSE)
-        unclassified = {slot for structure in grammar.SHAPES.values() for slot in structure
-                        if not grammar.repeats(slot)} - classified
+        unclassified = {grammar.base_slot(slot) for structure in grammar.SHAPES.values()
+                        for slot in structure if not grammar.repeats(slot)} - classified
         # Only slots that cannot bear on agreement may sit outside the three sets.
         self.assertEqual(unclassified, {"article", "adjective", "adverb", "copula"})
 
@@ -1518,7 +1731,7 @@ class ProperNounSlots(unittest.TestCase):
         self.lower = grammar.build_pools(mixed_case=False)
 
     def test_every_entry_carries_its_capital(self):
-        """Stored capitalised, though not always on the first letter -- a compound
+        """Stored capitalized, though not always on the first letter -- a compound
         proper noun keeps the determiner English gives it, as in "the Acropolis"."""
         for slot in grammar.PROPER_SLOTS:
             for entry in self.lower[slot]:
@@ -1557,7 +1770,7 @@ class ProperNounSlots(unittest.TestCase):
 class DeterminerPlacement(unittest.TestCase):
     """A determiner forces a number; a bare slot cannot take one.
 
-    `render` pluralises the noun after a plural determiner, so "many" in front of a
+    `render` pluralizes the noun after a plural determiner, so "many" in front of a
     mass noun asks for a plural that does not exist, and in front of a compound
     proper noun contradicts the number the entry already carries. Nothing in the
     renderer refuses it -- the shapes simply never do it. This asserts that, so a
@@ -1603,6 +1816,87 @@ class DeterminerPlacement(unittest.TestCase):
     def test_the_constraint_is_documented_where_it_is_implemented(self):
         source = (Path(__file__).resolve().parent.parent / "grammar.py").read_text()
         self.assertIn("BARE is a promise to the renderer", source)
+
+
+class AmericanSpelling(unittest.TestCase):
+    """Prose is American English, and so are the word lists it describes.
+
+    A denylist rather than a rule, because there is no rule: -ise is right in
+    "surprise" and wrong in the -ize verbs, and only a dictionary knows which. These
+    are the forms that were actually in the repository, so the check holds the ground
+    that was taken rather than guessing at ground nobody has stood on.
+    """
+
+    # Every -ize word here; the spelling to reject is derived from it. Written this way
+    # because this file is prose too, and a denylist spelled out in full would be the
+    # first thing its own check tripped over.
+    IZE = ("capitalize", "capitalized", "capitalizes", "capitalization",
+           "customization", "memorize", "memorized", "memorizing", "normalize",
+           "normalized", "normalizes", "normalizing", "normalization", "pluralize",
+           "pluralized", "pluralizes", "randomize", "randomizing", "recognizable")
+
+    # The rest, split into a stem and an ending for the same reason.
+    SPLIT = (("judge", "ment", "judgment"), ("licen", "ce", "license"),
+             ("behavi", "our", "behavior"), ("col", "our", "color"),
+             ("cent", "re", "center"), ("defen", "ce", "defense"),
+             ("analy", "se", "analyze"), ("whil", "st", "while"),
+             ("among", "st", "among"), ("gr", "ey", "gray"))
+
+    def denylist(self):
+        """Each spelling to reject, with the one to use instead."""
+        pairs = {word.replace("z", "s"): word for word in self.IZE}
+        pairs.update({stem + ending: american for stem, ending, american in self.SPLIT})
+        return pairs
+
+    def prose(self):
+        """Everything written for a reader: the README, the modules, the tools, here.
+
+        The word lists are data rather than prose and are checked separately, and
+        CLAUDE.md belongs to the repository owner.
+        """
+        root = Path(__file__).resolve().parent.parent
+        return ([root / "README.md"] + sorted(root.glob("[a-z]*.py"))
+                + sorted((root / "tools").glob("*.py")) + [Path(__file__)])
+
+    def test_no_british_spelling_survives_in_prose(self):
+        deny = self.denylist()
+        for path in self.prose():
+            words = set(re.findall(r"[a-z]+", path.read_text().lower()))
+            for british in sorted(deny):
+                self.assertNotIn(british, words, f"{path.name}: use {deny[british]!r}")
+
+    def test_the_check_would_catch_one(self):
+        # A denylist is worth what its matching is worth, so the matching is tested.
+        deny = self.denylist()
+        self.assertIn("normali" + "sed", deny)
+        self.assertEqual(deny["normali" + "sed"], "normalized")
+        words = set(re.findall(r"[a-z]+", "The phrase is normali" + "sed before use."))
+        self.assertTrue(words & set(deny))
+
+    def test_the_denylist_names_a_real_replacement_for_each_entry(self):
+        for british, american in self.denylist().items():
+            self.assertNotEqual(british, american)
+            self.assertRegex(american, r"^[a-z]+$")
+
+    def test_the_word_lists_are_american_too(self):
+        """Spot checks, and the British form derived rather than written.
+
+        Two families cover what a British list would differ on here: -or against -our,
+        and the -ize verbs. Each entry named is really in the list it is named under.
+        """
+        pools = grammar.build_pools(mixed_case=False)
+        for slot, american in (("noun", "demeanor"), ("noun", "harbor"),
+                               ("verb", "color"), ("verb", "flavor")):
+            self.assertIn(american, pools[slot], f"{slot}: {american}")
+            self.assertNotIn(american[:-2] + "our", pools[slot], slot)
+        for slot, american in (("verb", "analyze"), ("verb", "apologize"),
+                               ("verb", "memorize"), ("verb", "normalize")):
+            if american in pools[slot]:
+                self.assertNotIn(american.replace("z", "s"), pools[slot], slot)
+        # One-offs, where only the presence of the American spelling is worth stating.
+        for slot, american in (("noun", "offense"), ("noun", "mold"),
+                               ("noun", "omelet"), ("adjective", "gray")):
+            self.assertIn(american, pools[slot], f"{slot}: {american}")
 
 
 class DocumentedFigures(unittest.TestCase):
@@ -1703,7 +1997,82 @@ class DocumentedFigures(unittest.TestCase):
         prose = " ".join(self.readme.split())
         self.assertIn(f"**+{affix.bits():.2f} bits**", prose)
         self.assertIn(f"is {plain + affix.bits():.1f} bits, and "
-                      f"{folded + affix.bits():.1f} if the receiving system normalises", prose)
+                      f"{folded + affix.bits():.1f} if the receiving system normalizes", prose)
+
+    def shape_rows(self, pattern):
+        """Table rows whose first cell names a shipped shape, and nothing else."""
+        rows = [row for row in re.findall(pattern, self.readme, re.M)
+                if row[0] in grammar.SHAPES]
+        self.assertTrue(rows, pattern)
+        return rows
+
+    def assertRanked(self, rows, structure_for):
+        # The README measures against the lowercase pools, which is the floor a
+        # normalizing system leaves: the figure that holds however the phrase is drawn.
+        pools = grammar.build_pools(mixed_case=False)
+        previous = None
+        for name, words, chunked, bits, strength in rows:
+            structure = structure_for(name)
+            self.assertEqual(int(words), grammar.word_count(structure), name)
+            self.assertEqual(int(chunked), grammar.chunks(structure), name)
+            measured = grammar.structure_bits(structure, pools)
+            self.assertAlmostEqual(measured, float(bits), places=1, msg=name)
+            self.assertEqual(strength, entropy.strength(measured), name)
+            if previous is not None:
+                self.assertLessEqual(measured, previous, f"{name} is out of rank")
+            previous = measured
+
+    def test_the_readme_writes_out_every_baseline_in_full(self):
+        """The table of phrases the shapes came from, row by row rather than in bulk."""
+        self.assertEqual(dict(self.shape_rows(r"^\| (\w+) \| ([a-z'\- ]+) \|$")),
+                         dict(grammar.BASELINES))
+
+    def test_the_readme_ranks_the_shapes_as_written(self):
+        rows = self.shape_rows(
+            r"^\| (\w+) \| ([a-z'\- ]+) \| (\d+) \| (\d+) \| ([\d.]+) \| (\w[\w ]*) \|$")
+        for name, baseline, *_ in rows:
+            self.assertEqual(baseline, grammar.BASELINES[name], name)
+        self.assertRanked([(row[0],) + row[2:] for row in rows], grammar.SHAPES.get)
+
+    def test_the_readme_ranks_the_shapes_grown(self):
+        rows = self.shape_rows(r"^\| (\w+) \| (\d+) \| (\d+) \| ([\d.]+) \| (\w[\w ]*) \|$")
+        self.assertRanked(rows, grammar.grow)
+
+    def test_the_readme_counts_the_irregular_participles(self):
+        self.assertIn(f"table holds {len(grammar.IRREGULAR_PARTICIPLES)} irregulars", self.readme)
+        self.assertIn(f"which holds {len(grammar.IRREGULAR_PLURALS)}", self.readme)
+        self.assertIn(f"the {len(grammar.FINAL_STRESS)} longer verbs", self.readme)
+        doubling = sum(1 for v in grammar.build_pools(mixed_case=False)["verb"]
+                       if grammar.doubles_final_consonant(v))
+        self.assertIn(f"{doubling} of the 1296 verbs double", self.readme)
+
+    def test_the_readme_prices_every_verb_phrase_slot(self):
+        pools = grammar.build_pools()
+        rows = re.findall(r"^\| `([a-z!]+)` \| `[^`]+` \| (\d+) \| (\d+) \| ([\d.]+) \|$",
+                          self.readme, re.M)
+        self.assertEqual(len(rows), 7, rows)
+        for slot, words, chunked, bits in rows:
+            self.assertEqual(grammar.slot_width(slot), int(words), slot)
+            self.assertEqual(grammar.chunks((slot,)), int(chunked), slot)
+            # Not structure_bits of a one-slot structure: that slot is sentence-
+            # initial, where a cased pool halves and a content word is worth 10.34.
+            self.assertAlmostEqual(entropy.bits_for([len(grammar.drawn_from(slot, pools))]),
+                                   float(bits), places=2, msg=slot)
+
+    def test_the_readme_names_the_copula_lemmas_the_progressive_cannot_use(self):
+        pools = grammar.build_pools(mixed_case=False)
+        quoted = re.search(r"the copula list holds eight lemmas — (.+?) — so drawing",
+                           self.readme, re.S).group(1)
+        named = set(re.findall(r"`(\w+)`", quoted))
+        self.assertEqual(named, set(pools["copula"]))
+        self.assertIn(grammar.PROGRESSIVE_AUXILIARY, named)
+
+    def test_the_readme_quotes_the_verbs_the_passive_would_break_on(self):
+        verbs = set(grammar.build_pools(mixed_case=False)["verb"])
+        quoted = re.search(r"Seventeen were not: \*(.+?)\*\.", self.readme, re.S).group(1)
+        sampled = [word.strip() for word in quoted.replace("\n", " ").split(",")]
+        self.assertEqual(len(sampled), 17, sampled)
+        self.assertEqual([w for w in sampled if w not in verbs], [])
 
     def test_the_readme_counts_the_determiners(self):
         from _articles import article
@@ -2003,16 +2372,35 @@ class ReachableSlots(unittest.TestCase):
 
     def test_the_default_draw_reaches_every_slot(self):
         eligible = grammar.eligible_structures(self.pools, 77.5)
-        used = {slot for structure in eligible for slot in structure
+        used = {grammar.base_slot(slot) for structure in eligible for slot in structure
                 if not grammar.repeats(slot)}
         self.assertEqual(used, set(self.pools),
                          f"unreachable: {sorted(set(self.pools) - used)}")
 
+    # The two slots --words cannot reach. Each spends a word on an auxiliary that buys
+    # no bits, so the planner -- which takes the most bits a length will carry -- can
+    # never prefer one, and SHOWS cannot seat one either: every entry there has to be
+    # free at its length, and an auxiliary never is. They are shape-only, like the
+    # repeat frame, and --shape is where they are reached.
+    SHAPE_ONLY = {"perfect", "progressive"}
+
     def test_words_reaches_every_slot(self):
         built = {grammar.base_slot(slot) for length in range(grammar.MINIMUM, 25)
                  for slot in grammar.structure_of_length(length)}
-        self.assertEqual(built, set(self.pools),
+        self.assertEqual(built, set(self.pools) - self.SHAPE_ONLY,
                          f"unreachable from --words: {sorted(set(self.pools) - built)}")
+
+    def test_an_auxiliary_costs_a_word_and_buys_no_bits(self):
+        """Why the planner passes them over, asserted rather than asserted about."""
+        for slot in sorted(self.SHAPE_ONLY):
+            self.assertGreater(grammar.slot_width(slot), grammar.slot_width("verb"))
+            self.assertEqual(grammar.structure_bits((slot,), self.pools),
+                             grammar.structure_bits(("verb",), self.pools))
+
+    def test_a_shape_reaches_each_of_them(self):
+        shown = {grammar.base_slot(slot) for name in grammar.SHAPES
+                 for slot in grammar.grow(name)}
+        self.assertLessEqual(self.SHAPE_ONLY, shown)
 
     def test_candidates_are_the_structures_plus_the_grown_shapes(self):
         candidates = grammar.candidate_structures()
@@ -2208,12 +2596,12 @@ class CompositionAffix(unittest.TestCase):
         after = float(re.search(r"entropy +([\d.]+) bits", with_).group(1))
         self.assertAlmostEqual(after - before, affix.bits(), places=1)
 
-    def test_normalising_text_does_not_cost_the_affix_anything(self):
+    def test_normalizing_text_does_not_cost_the_affix_anything(self):
         """26 uppercase letters are 26 distinct letters once folded."""
         _, without = self.run_cli(["--words", "13"])
         _, with_ = self.run_cli(["--words", "13", "--affix"])
-        before = float(re.search(r"normalised +([\d.]+) bits", without).group(1))
-        after = float(re.search(r"normalised +([\d.]+) bits", with_).group(1))
+        before = float(re.search(r"normalized +([\d.]+) bits", without).group(1))
+        after = float(re.search(r"normalized +([\d.]+) bits", with_).group(1))
         self.assertAlmostEqual(after - before, affix.bits(), places=1)
 
     def test_rolling_an_affix_costs_three_rolls(self):

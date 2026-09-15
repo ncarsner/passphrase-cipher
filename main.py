@@ -46,7 +46,7 @@ def parse_args(argv=None):
     parser.add_argument("--shapes", action="store_true",
                         help="list the named shapes with their measurements and exit")
     parser.add_argument("--lowercase", action="store_true",
-                        help="draw content words in lowercase only, for a system that normalises "
+                        help="draw content words in lowercase only, for a system that normalizes "
                         "text before comparing; costs one bit per content word")
     parser.add_argument("--affix", action="store_true",
                         help="append a random uppercase letter, digit and symbol, for a system "
@@ -109,7 +109,7 @@ def roll_phrase(structure, pools, prompts=None, source=None):
             words.append(words[int(slot[1:])])
             continue
         pool = grammar.pool_for(structure, index, pools)
-        words.append(roll_choice(slot, pool, prompts, source))
+        words.append(roll_choice(grammar.base_slot(slot), pool, prompts, source))
     return words
 
 
@@ -122,7 +122,7 @@ def list_shapes(pools):
     print(f"{'shape':<9}{'words':>6}{'chunks':>7}{'bits':>7}  baseline")
     for name in sorted(grammar.SHAPES, key=lambda n: -grammar.structure_bits(grammar.grow(n), pools)):
         grown = grammar.grow(name)
-        print(f"{name:<9}{len(grown):>6}{grammar.chunks(grown):>7}"
+        print(f"{name:<9}{grammar.word_count(grown):>6}{grammar.chunks(grown):>7}"
               f"{grammar.structure_bits(grown, pools):>7.1f}  {grammar.BASELINES[name]}")
 
 
@@ -198,8 +198,8 @@ def main(argv=None):
         if not args.lowercase:
             folded = grammar.structure_bits(structure, grammar.build_pools(mixed_case=False))
             folded += chosen + (affix.bits() if args.affix else 0.0)
-            print(f"normalised {folded:.1f} bits ({entropy.strength(folded)}) "
-                  f"if the receiving system normalises text before comparing", file=sys.stderr)
+            print(f"normalized {folded:.1f} bits ({entropy.strength(folded)}) "
+                  f"if the receiving system normalizes text before comparing", file=sys.stderr)
 
 
 if __name__ == "__main__":

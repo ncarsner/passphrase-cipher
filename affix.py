@@ -24,7 +24,7 @@ import entropy
 UNSAFE = "'\"`\\<>|;/,"
 SYMBOLS = "".join(mark for mark in string.punctuation if mark not in UNSAFE)
 
-# One draw from each, appended in this order. Fixed rather than shuffled: randomising
+# One draw from each, appended in this order. Fixed rather than shuffled: randomizing
 # the order of three characters is worth log2(6) = 2.58 bits and costs the reader a
 # second thing to remember about a string that is already pure noise to them.
 ALPHABETS = (("uppercase", string.ascii_uppercase), ("digit", string.digits),
