@@ -1,5 +1,6 @@
 import io
 import os
+import re
 import sys
 import unittest
 from collections import Counter
@@ -328,6 +329,14 @@ class WordLists(unittest.TestCase):
         for name, words in self.pools.items():
             spaced = [w for w in words if " " in w]
             self.assertEqual(spaced, [], f"{name}: {spaced}")
+
+    def test_the_audit_covers_every_list(self):
+        """A list added without touching the tool would be audited by nobody."""
+        sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
+        import audit_wordlists
+
+        audited = {name for name, _, _ in audit_wordlists.source_lists()}
+        self.assertEqual(audited, set(self.pools) - set(grammar.SLOT_SOURCE))
 
     def test_content_slots_carry_four_dice(self):
         for name in self.DICE_CLEAN:
@@ -1668,6 +1677,75 @@ class DocumentedFigures(unittest.TestCase):
         self.assertIn(f"The article list holds {len(article)} words", self.readme)
         self.assertIn(f"so {len(drawn)} are drawn", self.readme)
         self.assertIn(f"That makes {len(grammar.determiners())} entries", self.readme)
+
+    def test_the_readme_quotes_the_list_sizes(self):
+        """The table opening "Word lists". Sizes move whenever a list does."""
+        rows = (
+            ("noun, verb, adjective, adverb", "noun", "1296 each", 5),
+            ("proper", "proper", "1296", 4),
+            ("mass", "mass", "216", 4),
+            ("preposition", "preposition", "60", 3),
+            ("article", "article", "26", 2),
+            ("conjunction, copula, subordinator", "conjunction", "8 each", 2),
+            ("pronoun, weekday", "pronoun", "7 each", 2),
+        )
+        for label, slot, written, dice_count in rows:
+            size = len(self.pools[slot])
+            self.assertEqual(dice.dice_needed(size), dice_count, slot)
+            fixed = "English" if slot in ("preposition", "article", "conjunction",
+                                          "pronoun") else None
+            row = f"| {label} | {written} | {size} | {dice_count} | {log2(size):.2f} | "
+            self.assertIn(row, self.readme, row)
+            if fixed:
+                self.assertIn(row + f"{fixed} |", self.readme, row)
+
+    def test_the_readme_counts_the_lists(self):
+        """Thirteen lists: every slot that owns one, not the three that borrow."""
+        owned = set(self.pools) - set(grammar.SLOT_SOURCE)
+        self.assertIn(f"{functions.spelled_out_value(len(owned)).capitalize()} lists",
+                      self.readme)
+
+    def test_the_readme_describes_the_proper_nouns_it_has(self):
+        """Width breakdown, determiner count and plural count, all from the list."""
+        names = [name for name, _ in self.pools["proper"]]
+        widths = Counter(len(name.split()) for name in names)
+        prose = " ".join(self.readme.split())
+        self.assertIn(f"{widths[1]} are a single word, {widths[2]} two, {widths[3]} "
+                      f"three, {widths[4]} four", prose)
+        self.assertIn(f"average {sum(widths.elements()) / len(names):.2f}", prose)
+        determined = sum(1 for name in names if name.startswith("the "))
+        plural = sum(1 for _, number in self.pools["proper"] if number == grammar.PLURAL)
+        self.assertIn(f"{plural} entries are", prose)
+        self.assertIn(f"{determined} begin with *the*", prose)
+
+    def test_the_readme_quotes_the_vocabulary_swap(self):
+        """Thirteen words came in and thirteen went out. Both halves are checkable."""
+        content = set(self.pools["noun"]) | set(self.pools["adjective"])
+        added = ("aunt", "camel", "college", "corner", "eye", "fortune", "maple", "mother",
+                 "noise", "fiscal", "silver", "soft-spoken", "watchful")
+        removed = ("xebec", "windlass", "lariat", "quotient", "nautilus", "udder", "yardarm",
+                   "lozenge", "iceboat", "cadenced", "dockside", "gabled", "nettled")
+        for word in added:
+            self.assertIn(word, content, word)
+            self.assertIn(f"*{word}*", self.readme, word)
+        for word in removed:
+            self.assertNotIn(word, content, word)
+            self.assertIn(f"*{word}*", self.readme, word)
+
+    def test_every_test_the_readme_names_exists(self):
+        """The enforcement table cites tests by name. A rename would strand a row."""
+        cited = re.findall(r"`(\w+)\.(test_\w+)`", self.readme)
+        self.assertNotEqual(cited, [], "the enforcement table went missing")
+        module = sys.modules[__name__]
+        for class_name, test_name in cited:
+            case = getattr(module, class_name, None)
+            self.assertIsNotNone(case, f"no such test class: {class_name}")
+            self.assertTrue(hasattr(case, test_name), f"{class_name}.{test_name}")
+        # A row may name a second test on the same class without repeating the class.
+        for test_name in re.findall(r", `(test_\w+)`", self.readme):
+            self.assertTrue(any(hasattr(getattr(module, name), test_name)
+                                for name, _ in cited if hasattr(module, name)),
+                            test_name)
 
 
 class StructureSelection(unittest.TestCase):

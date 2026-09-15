@@ -821,22 +821,180 @@ does not judge them.
 
 ## Word lists
 
-The four content lists — adjective, adverb, noun, verb — hold 1296 words each as
-written, and 2592 once each word is paired with its capitalised counterpart, so a
-slot is five dice and 11.34 bits. At the normalized floor it is four dice and 10.34.
-Either way a phrase can be rolled by hand as readily as generated.
+Thirteen lists, and they are not one kind of thing. Four are large enough that
+membership is a judgement call and the size is a constraint. Five are closed classes
+where English decides the contents and there is nothing to choose. The rest sit
+between.
 
-Beside them sit 1296 compound proper nouns at four dice, 216 mass nouns (432 cased),
-36 tagged determiners, and 60 prepositions — the only list that costs a reroll.
+| list | entries | drawn from | dice | bits | what fixes the size |
+|---|---|---|---|---|---|
+| noun, verb, adjective, adverb | 1296 each | 2592 | 5 | 11.34 | cut to 6⁴ |
+| proper | 1296 | 1296 | 4 | 10.34 | cut to 6⁴ |
+| mass | 216 | 432 | 4 | 8.75 | cut to 6³ |
+| preposition | 60 | 60 | 3 | 5.91 | English |
+| article | 26 | 36 | 2 | 5.17 | English |
+| conjunction, copula, subordinator | 8 each | 8 | 2 | 3.00 | English |
+| pronoun, weekday | 7 each | 7 | 2 | 2.81 | English |
 
-Nouns are countable singulars, so every one of them can take a plural. Proper nouns
-are single-case and carry their determiner in the entry.
+"Drawn from" is larger than "entries" wherever a list is cased — each word is paired
+with its capitalised counterpart, so 1296 written words are 2592 draws — and where
+a determiner is tagged for number, which splits most of them in two.
 
-Where each list came from, and the rule that decided membership, is not yet written
-down: see [#17](https://github.com/ncarsner/passphrase-cipher/issues/17).
+### The four content lists
 
-`tools/audit_wordlists.py` reports each list's size, its entropy, duplicates and
-multiword entries, and how far it sits from the next dice-clean size.
+**The rule.** One word, lowercase, no duplicates. A hyphen is allowed and a space is
+not: an entry that renders as two words would break the exact-length guarantee
+`--words` makes.
+
+**Nouns** are countable singulars, which is the rule that does the most work. Every
+entry has to take a plural, because the renderer pluralises it behind a plural
+determiner, and every entry has to survive a singular determiner, because it sits
+behind one in most structures. That excludes pronouns and determiners, plural-only
+words like *scissors* and *politics*, and mass nouns, which moved to a list of their
+own rather than being dropped.
+
+**Verbs** are lemmas. The renderer conjugates them, so an entry must have a distinct
+third-person form — the spelling rules cover the list and only *have* is irregular —
+and must not be phrasal, because the renderer would inflect the wrong half of *give
+up*.
+
+**Adjectives** exclude `-ingly` words, which are always adverbs and never anything
+else. **Adverbs** exclude adjectives and nouns. The lists were screened against each
+other when they were padded: eight adjectives and a noun came out of the adverb list,
+and two nouns out of the verbs.
+
+**The size is the constraint, not the vocabulary.** 1296 is 6⁴, so a content slot is
+four dice with no reroll at the normalized floor and five with none at full mixed
+case. That means a word enters only by displacing another. When the six baseline
+phrases needed thirteen words the lists did not carry — *aunt*, *camel*, *college*,
+*corner*, *eye*, *fortune*, *maple*, *mother*, *noise*, *fiscal*, *silver*,
+*soft-spoken*, *watchful* — thirteen obscure entries went out to make room
+(*xebec*, *windlass*, *lariat*, *quotient*, *nautilus*, *udder*, *yardarm*,
+*lozenge*, *iceboat*, *cadenced*, *dockside*, *gabled*, *nettled*). Appending them
+instead would have gained 0.014 bits and cost the dice-clean property outright: a
+content slot would have gone to five dice with a sixteen percent reroll rate.
+
+Where entries were added rather than swapped, they were chosen to hold the existing
+distribution of first letters and to spread within each letter rather than cluster
+at its start. That is a cosmetic rule with one real consequence — a list that
+clusters is a list somebody notices, and an alphabetical draw should look like the
+language, not like the padding.
+
+### Mass nouns
+
+216 words as written and 432 once cased, so four dice. They exist because making the
+noun list countable dropped 134 uncountable words, and the phrases that wanted them —
+*fiscal responsibility begins at youth* — are among the more memorable the generator
+builds. Rather than lose them, they became a slot with its own grammar: a mass noun is never pluralised and
+never takes a determiner, so it never meets the rule that got it dropped.
+
+### Proper nouns
+
+1296 names across five categories — countries, cities, landmarks, institutions,
+historical figures. Each entry is `(name, number)`, tagged by hand rather than read
+off the spelling, because the spelling lies in both directions: *the Great Smoky
+Mountains* takes a plural verb and *the Netherlands* a singular one. 34 entries are
+plural. 236 begin with *the*, because the determiner is part of the name — *the
+Hague* needs it, *Tokyo* refuses it, and nothing in the spelling says which, so the
+article slot could not supply it.
+
+Names run one to six words and average 1.84: 444 are a single word, 655 two, 164
+three, 30 four, two five, and one — *the Democratic Republic of the Congo* — six.
+Length buys nothing. A name is one draw from 1296 however long it is, so *Tokyo* and
+*the Great Smoky Mountains* are worth exactly the same.
+
+**The judgement call worth recording:** entries were biased toward the globally
+recognisable, and the list is **not** region-neutral. A reader in one country will
+find more of it memorable than a reader in another. That affects the memorability
+claim this project is built on; it leaves the entropy claim untouched, because 1296
+names are 1296 names whether or not you have heard of them.
+
+### Determiners and prepositions
+
+The article list is not only articles. It holds 26 determiners, of which 25 are drawn
+and 36 are entries, because most of them work with either number and are stored once
+for each; the arithmetic is under "Where the entropy comes from". The selection rule
+is that a determiner earns its place by forcing a number — six are singular-only
+(*a*, *another*, *each*, *every*, *that*, *this*), eight plural-only (*all*, *both*,
+*few*, *many*, *more*, *several*, *these*, *those*), and the eleven that remain work
+either way.
+
+Prepositions are 60 and cost the largest reroll of any list: three dice reach 216,
+which is three rolls for each of 180 outcomes and 36 thrown away. The closed classes
+reroll too, but only off the end of two dice — four rolls in 36 for a list of eight,
+one for a list of seven.
+
+Neither list is padded to a dice-clean size. English has neither 36 usable singular
+determiners nor 216 prepositions worth using, and a list padded to a size is a list
+holding words nobody would pick. The sampler takes any size; the reroll is the
+cheaper price.
+
+### The closed classes
+
+Conjunctions and copulas hold eight each, subordinators eight, pronouns and weekdays
+seven. There is no selection rule for these, which is the point — the list is the
+class. Copulas are stored as lemmas and agree with their subject: *be* renders as
+*is* or *are* and the rest take the ordinary third-person *-s*. Weekdays are stored
+capitalised, as English writes them, and carry no case bit for the same reason
+proper nouns do not: a lowercase *tuesday* would be the odd form, not the marked
+one.
+
+Three further slots own no list at all. `bare_noun` and `bare_plural` borrow the
+nouns and `imperative` borrows the verbs, so a noun phrase can stand without a
+determiner and a verb can open a sentence unconjugated.
+
+### Provenance
+
+The four content lists predate the diceware rewrite. They arrived in a single commit
+in December 2023 — adjective 1158, adverb 513, noun 1019, verb 733 — with no source
+recorded, and the repository cannot now establish whether they were assembled by
+hand or drawn from somewhere. That is stated rather than glossed. Nothing here
+claims the original four lists as wholly original work, and if any of them turns out
+to descend from a published list, the attribution belongs in this section.
+
+Every change since is attributable, because it is in the history. In order: padded
+to 1296 entries each; cut down to single-word entries — *mess up*, *due to* and
+*according to* were the only three carrying a space; stripped of the 197 noun entries
+that were not countable singulars; and finally thirteen entries swapped out for
+baseline vocabulary. `git log -- _nouns.py` and its siblings are the record.
+
+The lists added during the rewrite — mass nouns, proper nouns, conjunctions,
+copulas, subordinators, weekdays — were written for this repository, and their
+construction is described in the commits that introduced them.
+
+On licensing: no list carries a third-party notice, and no change this repository
+records copied one from EFF's wordlists or from Diceware. The sizes coincide with
+theirs — EFF's short list is also 1296 words — because both count in powers of six,
+not because either was taken from the other.
+
+### What is enforced
+
+Most of the rules above are tests rather than good intentions:
+
+| rule | where |
+|---|---|
+| four content lists hold exactly 1296 | `WordLists.test_content_lists_are_dice_clean` |
+| mass nouns hold exactly 216 | `NewSlots.test_mass_list_is_dice_clean` |
+| no duplicates in any source list | `WordLists.test_source_lists_have_no_duplicates` |
+| every entry lowercase, one word, hyphens only | `WordLists.test_words_are_lowercase`, `test_no_entry_carries_a_space` |
+| no pronouns or determiners among the nouns | `WordLists.test_nouns_are_not_pronouns_or_determiners` |
+| no plural-only nouns | `WordLists.test_no_noun_is_already_plural` |
+| every noun pluralises to a real word | `Pluralization.test_every_noun_pluralizes_to_a_word` |
+| no `-ingly` adverb in the adjective list | `WordLists.test_no_adjective_is_adverb_only` |
+| every verb has a distinct third-person form | `Conjugation.test_every_verb_conjugates_to_a_distinct_form` |
+| no phrasal verb in the list | `Conjugation.test_no_verb_in_the_list_is_phrasal` |
+| mass nouns stay bare and singular | `NewSlots.test_mass_and_weekday_stay_bare_and_singular` |
+| the sizes quoted above | `DocumentedFigures.test_the_readme_quotes_the_list_sizes` |
+| every list reaches the audit tool | `WordLists.test_the_audit_covers_every_list` |
+
+What is not enforced is the part that needs a reader: whether a noun is a word
+anybody would want to remember, whether the proper nouns are recognisable outside
+one hemisphere, whether an adverb earns its place. Those are review, not assertion.
+
+`tools/audit_wordlists.py` reports all thirteen: size, entropy, duplicates, multiword
+and miscased entries, and — for the six that are pinned to a size — how far each sits
+from the next dice-clean one. For the seven English decides the length of it reports
+the reroll rate instead, because the distance to 216 is not a shortfall there.
 
 ## Known gaps
 
@@ -848,7 +1006,6 @@ Recorded as issues rather than left in the margins:
 | [#13](https://github.com/ncarsner/passphrase-cipher/issues/13) | Negation — `do not smell` |
 | [#14](https://github.com/ncarsner/passphrase-cipher/issues/14) | Validate a phrase the user chose |
 | [#15](https://github.com/ncarsner/passphrase-cipher/issues/15) | Satisfy composition policies with a random affix |
-| [#17](https://github.com/ncarsner/passphrase-cipher/issues/17) | Record where the word lists came from |
 | [#18](https://github.com/ncarsner/passphrase-cipher/issues/18) | Mixed case at 50/50 is visual noise, not distinctiveness |
 
 Three baselines cannot be reproduced at all, and not for want of grammar. `hope`
