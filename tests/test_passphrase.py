@@ -681,7 +681,7 @@ class NewSlots(unittest.TestCase):
             self.assertEqual(grammar.inflect_finite(lemma, grammar.PLURAL), plural)
             self.assertEqual(grammar.inflect_finite(lemma, grammar.FIRST), plural)
 
-    def test_bare_plural_pluralises_and_governs_the_verb(self):
+    def test_bare_plural_pluralizes_and_governs_the_verb(self):
         structure = ("bare_plural", "verb")
         self.assertEqual(grammar.render(structure, ["camel", "kick"]), "Camels kick")
 
@@ -816,7 +816,7 @@ class RotationGranularity(unittest.TestCase):
         keys = {functions.date_key(self.DAY.replace(hour=hour), "hour") for hour in range(24)}
         self.assertEqual(len(keys), 24)
 
-    def test_the_key_never_names_a_neighbouring_day(self):
+    def test_the_key_never_names_a_neighboring_day(self):
         for hour in range(24):
             key = functions.date_key(self.DAY.replace(hour=hour), "day")
             self.assertIn("thursday", key, hour)
@@ -1169,8 +1169,8 @@ class PronounAgreement(unittest.TestCase):
             rendered = grammar.render(("pronoun", "copula"), [word, "be"])
             self.assertIn(rendered.split()[1], ("am", "is", "are"), rendered)
 
-    def test_the_first_person_pronoun_is_capitalised_away_from_position_zero(self):
-        """Position zero proves nothing -- render capitalises the first word anyway."""
+    def test_the_first_person_pronoun_is_capitalized_away_from_position_zero(self):
+        """Position zero proves nothing -- render capitalizes the first word anyway."""
         self.assertEqual(grammar.render(("conjunction", "pronoun", "copula", "adjective"),
                                         ["and", "i", "be", "calm"]), "And I am calm")
         self.assertEqual(grammar.render(("subordinator", "pronoun", "adverb", "verb"),
@@ -1298,7 +1298,7 @@ class RotationWindows(unittest.TestCase):
 class RotationThresholds(unittest.TestCase):
     """The window a secret outlasts is derived from its bits, never chosen.
 
-    Measured against the normalised floor, the entropy that survives a system
+    Measured against the normalized floor, the entropy that survives a system
     which folds case before comparing.
     """
 
@@ -1432,13 +1432,13 @@ class MixedCase(unittest.TestCase):
         self.assertEqual(grammar.render(("article", "noun"), [singular, "apple"]), "An apple")
         self.assertEqual(grammar.render(("article", "noun"), [singular, "Moth"]), "A Moth")
 
-    def test_normalising_text_costs_one_bit_per_content_word(self):
+    def test_normalizing_text_costs_one_bit_per_content_word(self):
         structure = grammar.structure_of_length(13)
         mixed = grammar.structure_bits(structure, self.mixed)
         folded = grammar.structure_bits(structure, self.lower)
         self.assertAlmostEqual(mixed - folded, grammar.chunks(structure), places=9)
 
-    def test_normalising_text_cannot_cost_more_than_it_added(self):
+    def test_normalizing_text_cannot_cost_more_than_it_added(self):
         """The worst case is the lowercase figure, never worse than it."""
         for words in range(2, 25):
             structure = grammar.structure_of_length(words)
@@ -1461,7 +1461,7 @@ class MixedCase(unittest.TestCase):
             main.main(["--words", "13"])
         finally:
             sys.stdout, sys.stderr = stdout, stderr
-        self.assertIn("normalised", errors.getvalue())
+        self.assertIn("normalized", errors.getvalue())
 
     def test_lowercase_flag_suppresses_the_second_figure(self):
         errors = io.StringIO()
@@ -1471,11 +1471,11 @@ class MixedCase(unittest.TestCase):
             main.main(["--words", "13", "--lowercase"])
         finally:
             sys.stdout, sys.stderr = stdout, stderr
-        self.assertNotIn("normalised", errors.getvalue())
+        self.assertNotIn("normalized", errors.getvalue())
 
 
 class SentenceCase(unittest.TestCase):
-    """The first word is capitalised because it starts a sentence, not because it was drawn."""
+    """The first word is capitalized because it starts a sentence, not because it was drawn."""
 
     def setUp(self):
         self.pools = grammar.build_pools()
@@ -1527,7 +1527,7 @@ class SentenceCase(unittest.TestCase):
         for structure in grammar.STRUCTURES:
             self.assertNotIn(structure[0], grammar.CASED, "-".join(structure))
 
-    def test_a_drawn_word_is_never_capitalised_in_first_position(self):
+    def test_a_drawn_word_is_never_capitalized_in_first_position(self):
         stream = derive.RandomStream()
         structure = ("bare_plural", "verb")
         for _ in range(200):
@@ -1569,7 +1569,7 @@ class ProperNouns(unittest.TestCase):
             name, number = entry
             self.assertIn(number, (grammar.SINGULAR, grammar.PLURAL), name)
 
-    def test_every_name_is_capitalised_after_any_determiner(self):
+    def test_every_name_is_capitalized_after_any_determiner(self):
         for name, _ in self.proper:
             head = name[4:] if name.startswith("the ") else name
             self.assertTrue(head[:1].isupper(), name)
@@ -1731,7 +1731,7 @@ class ProperNounSlots(unittest.TestCase):
         self.lower = grammar.build_pools(mixed_case=False)
 
     def test_every_entry_carries_its_capital(self):
-        """Stored capitalised, though not always on the first letter -- a compound
+        """Stored capitalized, though not always on the first letter -- a compound
         proper noun keeps the determiner English gives it, as in "the Acropolis"."""
         for slot in grammar.PROPER_SLOTS:
             for entry in self.lower[slot]:
@@ -1770,7 +1770,7 @@ class ProperNounSlots(unittest.TestCase):
 class DeterminerPlacement(unittest.TestCase):
     """A determiner forces a number; a bare slot cannot take one.
 
-    `render` pluralises the noun after a plural determiner, so "many" in front of a
+    `render` pluralizes the noun after a plural determiner, so "many" in front of a
     mass noun asks for a plural that does not exist, and in front of a compound
     proper noun contradicts the number the entry already carries. Nothing in the
     renderer refuses it -- the shapes simply never do it. This asserts that, so a
@@ -1816,6 +1816,87 @@ class DeterminerPlacement(unittest.TestCase):
     def test_the_constraint_is_documented_where_it_is_implemented(self):
         source = (Path(__file__).resolve().parent.parent / "grammar.py").read_text()
         self.assertIn("BARE is a promise to the renderer", source)
+
+
+class AmericanSpelling(unittest.TestCase):
+    """Prose is American English, and so are the word lists it describes.
+
+    A denylist rather than a rule, because there is no rule: -ise is right in
+    "surprise" and wrong in the -ize verbs, and only a dictionary knows which. These
+    are the forms that were actually in the repository, so the check holds the ground
+    that was taken rather than guessing at ground nobody has stood on.
+    """
+
+    # Every -ize word here; the spelling to reject is derived from it. Written this way
+    # because this file is prose too, and a denylist spelled out in full would be the
+    # first thing its own check tripped over.
+    IZE = ("capitalize", "capitalized", "capitalizes", "capitalization",
+           "customization", "memorize", "memorized", "memorizing", "normalize",
+           "normalized", "normalizes", "normalizing", "normalization", "pluralize",
+           "pluralized", "pluralizes", "randomize", "randomizing", "recognizable")
+
+    # The rest, split into a stem and an ending for the same reason.
+    SPLIT = (("judge", "ment", "judgment"), ("licen", "ce", "license"),
+             ("behavi", "our", "behavior"), ("col", "our", "color"),
+             ("cent", "re", "center"), ("defen", "ce", "defense"),
+             ("analy", "se", "analyze"), ("whil", "st", "while"),
+             ("among", "st", "among"), ("gr", "ey", "gray"))
+
+    def denylist(self):
+        """Each spelling to reject, with the one to use instead."""
+        pairs = {word.replace("z", "s"): word for word in self.IZE}
+        pairs.update({stem + ending: american for stem, ending, american in self.SPLIT})
+        return pairs
+
+    def prose(self):
+        """Everything written for a reader: the README, the modules, the tools, here.
+
+        The word lists are data rather than prose and are checked separately, and
+        CLAUDE.md belongs to the repository owner.
+        """
+        root = Path(__file__).resolve().parent.parent
+        return ([root / "README.md"] + sorted(root.glob("[a-z]*.py"))
+                + sorted((root / "tools").glob("*.py")) + [Path(__file__)])
+
+    def test_no_british_spelling_survives_in_prose(self):
+        deny = self.denylist()
+        for path in self.prose():
+            words = set(re.findall(r"[a-z]+", path.read_text().lower()))
+            for british in sorted(deny):
+                self.assertNotIn(british, words, f"{path.name}: use {deny[british]!r}")
+
+    def test_the_check_would_catch_one(self):
+        # A denylist is worth what its matching is worth, so the matching is tested.
+        deny = self.denylist()
+        self.assertIn("normali" + "sed", deny)
+        self.assertEqual(deny["normali" + "sed"], "normalized")
+        words = set(re.findall(r"[a-z]+", "The phrase is normali" + "sed before use."))
+        self.assertTrue(words & set(deny))
+
+    def test_the_denylist_names_a_real_replacement_for_each_entry(self):
+        for british, american in self.denylist().items():
+            self.assertNotEqual(british, american)
+            self.assertRegex(american, r"^[a-z]+$")
+
+    def test_the_word_lists_are_american_too(self):
+        """Spot checks, and the British form derived rather than written.
+
+        Two families cover what a British list would differ on here: -or against -our,
+        and the -ize verbs. Each entry named is really in the list it is named under.
+        """
+        pools = grammar.build_pools(mixed_case=False)
+        for slot, american in (("noun", "demeanor"), ("noun", "harbor"),
+                               ("verb", "color"), ("verb", "flavor")):
+            self.assertIn(american, pools[slot], f"{slot}: {american}")
+            self.assertNotIn(american[:-2] + "our", pools[slot], slot)
+        for slot, american in (("verb", "analyze"), ("verb", "apologize"),
+                               ("verb", "memorize"), ("verb", "normalize")):
+            if american in pools[slot]:
+                self.assertNotIn(american.replace("z", "s"), pools[slot], slot)
+        # One-offs, where only the presence of the American spelling is worth stating.
+        for slot, american in (("noun", "offense"), ("noun", "mold"),
+                               ("noun", "omelet"), ("adjective", "gray")):
+            self.assertIn(american, pools[slot], f"{slot}: {american}")
 
 
 class DocumentedFigures(unittest.TestCase):
@@ -1916,7 +1997,7 @@ class DocumentedFigures(unittest.TestCase):
         prose = " ".join(self.readme.split())
         self.assertIn(f"**+{affix.bits():.2f} bits**", prose)
         self.assertIn(f"is {plain + affix.bits():.1f} bits, and "
-                      f"{folded + affix.bits():.1f} if the receiving system normalises", prose)
+                      f"{folded + affix.bits():.1f} if the receiving system normalizes", prose)
 
     def shape_rows(self, pattern):
         """Table rows whose first cell names a shipped shape, and nothing else."""
@@ -1927,7 +2008,7 @@ class DocumentedFigures(unittest.TestCase):
 
     def assertRanked(self, rows, structure_for):
         # The README measures against the lowercase pools, which is the floor a
-        # normalising system leaves: the figure that holds however the phrase is drawn.
+        # normalizing system leaves: the figure that holds however the phrase is drawn.
         pools = grammar.build_pools(mixed_case=False)
         previous = None
         for name, words, chunked, bits, strength in rows:
@@ -2515,12 +2596,12 @@ class CompositionAffix(unittest.TestCase):
         after = float(re.search(r"entropy +([\d.]+) bits", with_).group(1))
         self.assertAlmostEqual(after - before, affix.bits(), places=1)
 
-    def test_normalising_text_does_not_cost_the_affix_anything(self):
+    def test_normalizing_text_does_not_cost_the_affix_anything(self):
         """26 uppercase letters are 26 distinct letters once folded."""
         _, without = self.run_cli(["--words", "13"])
         _, with_ = self.run_cli(["--words", "13", "--affix"])
-        before = float(re.search(r"normalised +([\d.]+) bits", without).group(1))
-        after = float(re.search(r"normalised +([\d.]+) bits", with_).group(1))
+        before = float(re.search(r"normalized +([\d.]+) bits", without).group(1))
+        after = float(re.search(r"normalized +([\d.]+) bits", with_).group(1))
         self.assertAlmostEqual(after - before, affix.bits(), places=1)
 
     def test_rolling_an_affix_costs_three_rolls(self):

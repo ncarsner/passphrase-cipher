@@ -1,7 +1,7 @@
 # Compound proper nouns: countries, cities, landmarks, institutions and historical
 # figures. 1296 entries, so four dice with no reroll.
 #
-# Single case. A proper noun is already capitalised, so a lowercase variant would be
+# Single case. A proper noun is already capitalized, so a lowercase variant would be
 # the odd form rather than the marked one, the same reason weekdays are left out of
 # the cased lists. These entries therefore carry no case bit.
 #

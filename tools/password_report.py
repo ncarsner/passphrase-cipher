@@ -34,7 +34,7 @@ def main():
     parser.add_argument("--expiry", type=int, default=90, help="rotation window in days")
     args = parser.parse_args()
 
-    pools = grammar.build_pools(mixed_case=False)  # the normalised floor
+    pools = grammar.build_pools(mixed_case=False)  # the normalized floor
 
     def phrase(words):
         return grammar.structure_bits(grammar.structure_of_length(words), pools)
@@ -65,7 +65,7 @@ def main():
     print(f"  --words 13 both cases       {grammar.structure_bits(st, mixed):>6.1f} bits"
           f"   (+{grammar.chunks(st)}, one per content word)")
     print(f"  every figure below is the lowercase floor: what survives a system that "
-          f"normalises text.")
+          f"normalizes text.")
 
     print(f"\nthe longest window each secret outlasts, at {args.rate:.0e} guesses per second\n")
     print(f"{'secret':<26}{'bits':>7}  outlasts")

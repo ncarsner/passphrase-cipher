@@ -46,7 +46,7 @@ def parse_args(argv=None):
     parser.add_argument("--shapes", action="store_true",
                         help="list the named shapes with their measurements and exit")
     parser.add_argument("--lowercase", action="store_true",
-                        help="draw content words in lowercase only, for a system that normalises "
+                        help="draw content words in lowercase only, for a system that normalizes "
                         "text before comparing; costs one bit per content word")
     parser.add_argument("--affix", action="store_true",
                         help="append a random uppercase letter, digit and symbol, for a system "
@@ -198,8 +198,8 @@ def main(argv=None):
         if not args.lowercase:
             folded = grammar.structure_bits(structure, grammar.build_pools(mixed_case=False))
             folded += chosen + (affix.bits() if args.affix else 0.0)
-            print(f"normalised {folded:.1f} bits ({entropy.strength(folded)}) "
-                  f"if the receiving system normalises text before comparing", file=sys.stderr)
+            print(f"normalized {folded:.1f} bits ({entropy.strength(folded)}) "
+                  f"if the receiving system normalizes text before comparing", file=sys.stderr)
 
 
 if __name__ == "__main__":

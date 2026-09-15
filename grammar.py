@@ -79,7 +79,7 @@ FINAL_STRESS = ("admit", "allot", "begin", "commit", "corral", "debug", "defer",
                 "deter", "emit", "equip", "forget", "format", "occur", "permit",
                 "prefer", "program", "propel", "refer", "regret", "submit")
 
-# Nouns are stored in the singular and pluralised when rendered. Spelling rules
+# Nouns are stored in the singular and pluralized when rendered. Spelling rules
 # cover most of the list; these are the ones they get wrong.
 IRREGULAR_PLURALS = {
     "cactus": "cacti", "child": "children", "dwarf": "dwarves", "echo": "echoes", "fish": "fish",
@@ -108,16 +108,16 @@ THIRD_PERSON = ("he", "it", "she")
 FIRST = "first"
 FIRST_PERSON_PRONOUN = "i"
 
-# English capitalises the first-person singular pronoun wherever it lands, so the
+# English capitalizes the first-person singular pronoun wherever it lands, so the
 # capital is applied when the word is rendered and the entry stays lowercase in
 # the pool.
 #
-# Not stored capitalised, which is how PROPER_SLOTS handles the same kind of fixed
+# Not stored capitalized, which is how PROPER_SLOTS handles the same kind of fixed
 # capital, and for two reasons. Only one of the seven pronouns takes a capital, so
 # sorting the pool would move "I" ahead of "he" and shift every index after it --
 # and derive.choose indexes into that order, so every derived phrase drawing a
 # pronoun would change. The weekdays avoided this because all seven were
-# capitalised together and sorted the same either way. Storing it would also break
+# capitalized together and sorted the same either way. Storing it would also break
 # the agreement lookup in render, which reads the entry by value: a stored "I"
 # would miss FIRST_PERSON_COPULA, fall through to the plural branch, and print
 # "I are".
@@ -131,7 +131,7 @@ SLOT_SOURCE = {"bare_noun": "noun", "bare_plural": "noun", "imperative": "verb",
 BARE = ("mass", "weekday", "bare_noun", "bare_plural", "proper")
 
 # BARE is a promise to the renderer, and a constraint on every structure. A
-# determiner carries the number it forces and `render` pluralises the noun after
+# determiner carries the number it forces and `render` pluralizes the noun after
 # it, so a plural determiner in front of a bare slot asks for a plural the slot
 # cannot give: "many carbon", or a "these" contradicting the number a compound
 # proper noun already carries. No shape places one there today, which is the only
@@ -139,7 +139,7 @@ BARE = ("mass", "weekday", "bare_noun", "bare_plural", "proper")
 # can build holds the line, so a new shape that gets it wrong fails the build
 # rather than quietly rendering nonsense.
 
-# Slots whose entries are stored capitalised. They are proper nouns, so English
+# Slots whose entries are stored capitalized. They are proper nouns, so English
 # fixes the capital and the dice never choose it -- which is also why they are
 # excluded from CASED below: there is no unmarked lowercase form to pair them
 # with, and a drawn capital is only worth a bit when it could have been absent.
@@ -171,7 +171,7 @@ PROPER_WIDTHS = (1,)
 # by the shape rather than drawn, so the attacker knows it the moment the shape is
 # public and it is worth no bits -- and that is the point. A drawn polarity would be
 # one bit at no chunk cost, but it would leave the reader unable to predict whether the
-# phrase they are memorising says a thing or its opposite, which is the one thing the
+# phrase they are memorizing says a thing or its opposite, which is the one thing the
 # shapes exist to protect.
 NEGATION = "!"
 
@@ -444,15 +444,15 @@ CHUNKED = ("noun", "verb", "adjective", "adverb", "mass", "weekday", "bare_noun"
            "imperative", "proper", "perfect", "progressive")
 
 # Content slots carry both cases. A list of 1296 lowercase words plus its 1296
-# capitalised counterparts is 2592 entries: exactly +1 bit, and still dice-clean —
+# capitalized counterparts is 2592 entries: exactly +1 bit, and still dice-clean —
 # 6**5 is 7776, which is three times 2592, so five dice map on with no reroll.
 #
 # The capital is drawn, not decided. A phrase reading "our Galleries" holds a bit
 # precisely because the reader could not have predicted the capital, which is also
-# why it is lost outright to a system that normalises text before comparing. Use
+# why it is lost outright to a system that normalizes text before comparing. Use
 # --lowercase against such a system: the bits were never there to lose.
 #
-# PROPER_SLOTS are excluded. Their natural form is already capitalised and stored
+# PROPER_SLOTS are excluded. Their natural form is already capitalized and stored
 # that way, so a lowercase variant would be the odd one rather than the marked one.
 CASED = ("noun", "verb", "adjective", "adverb", "mass", "bare_noun", "bare_plural",
          "imperative", "perfect", "progressive")
@@ -518,7 +518,7 @@ def is_capitalized(word):
 
 
 def both_cases(words):
-    """A list and its capitalised counterparts, paired by construction.
+    """A list and its capitalized counterparts, paired by construction.
 
     Every entry gets its counterpart in the same pass, so a word can never enter
     the pool unpaired and the doubling is always exactly one bit.
@@ -529,7 +529,7 @@ def both_cases(words):
 def initial_pool(slot, pool):
     """The pool a sentence-initial slot draws from.
 
-    The first word of a phrase is capitalised because it starts a sentence, so a
+    The first word of a phrase is capitalized because it starts a sentence, so a
     drawn capital would be invisible there — the reader cannot tell whether the
     dice chose it. A cased slot in first position therefore draws one case only,
     and the bit is given up openly rather than reported and not delivered.
