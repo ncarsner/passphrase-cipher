@@ -33,6 +33,52 @@ PLURAL_ONLY = ("all", "both", "few", "many", "more", "several", "these", "those"
 SIBILANT_ENDINGS = ("s", "x", "z", "ch", "sh", "o")
 IRREGULAR_VERBS = {"have": "has"}
 
+# A participle is a spelling of a verb already drawn, so it is worth nothing and costs
+# nothing -- the same kind of rule as "a"/"an". Two are needed: the past participle for
+# the perfect ("has faded") and the present participle for the progressive ("are
+# vacationing"). The past participle is the one English keeps a table for.
+IRREGULAR_PARTICIPLES = {
+    "arise": "arisen", "bear": "borne", "beat": "beaten", "become": "become",
+    "begin": "begun", "behold": "beheld", "bend": "bent", "bet": "bet", "bid": "bid",
+    "bind": "bound", "bite": "bitten", "bleed": "bled", "blow": "blown",
+    "break": "broken", "breed": "bred", "bring": "brought", "broadcast": "broadcast",
+    "build": "built", "catch": "caught", "choose": "chosen", "cling": "clung",
+    "come": "come", "creep": "crept", "crossbreed": "crossbred", "cut": "cut",
+    "deal": "dealt", "do": "done", "draw": "drawn", "drink": "drunk", "drive": "driven",
+    "eat": "eaten", "feed": "fed", "feel": "felt", "fight": "fought", "find": "found",
+    "fly": "flown", "forecast": "forecast", "forget": "forgotten",
+    "forgive": "forgiven", "freeze": "frozen", "get": "gotten", "give": "given",
+    "go": "gone", "grow": "grown", "hang": "hung", "have": "had", "hear": "heard",
+    "hide": "hidden", "hold": "held", "keep": "kept", "kneel": "knelt", "know": "known",
+    "lay": "laid", "lead": "led", "leave": "left", "let": "let", "lie": "lain",
+    "light": "lit", "lose": "lost", "make": "made", "meet": "met",
+    "outgrow": "outgrown", "outshine": "outshone", "pay": "paid", "prove": "proven",
+    "put": "put", "read": "read", "rebuild": "rebuilt", "rethink": "rethought",
+    "rewind": "rewound", "ride": "ridden", "run": "run", "see": "seen", "seek": "sought",
+    "sell": "sold", "shake": "shaken", "shed": "shed", "show": "shown",
+    "shrink": "shrunk", "sing": "sung", "sit": "sat", "sow": "sown", "speak": "spoken",
+    "spend": "spent", "spin": "spun", "split": "split", "spread": "spread",
+    "stick": "stuck", "strike": "struck", "swell": "swollen", "swim": "swum",
+    "take": "taken", "teach": "taught", "tear": "torn", "tell": "told",
+    "think": "thought", "throw": "thrown", "tread": "trodden",
+    "understand": "understood", "weave": "woven", "weep": "wept", "win": "won",
+    "withdraw": "withdrawn", "write": "written",
+}
+
+VOWELS = "aeiou"
+# "y" spells a vowel in the middle of a word, and only in the middle does it matter
+# here: it is what keeps "kayak" from doubling its k the way "trek" doubles its.
+VOWELS_WITH_Y = VOWELS + "y"
+
+# The last consonant doubles before -ed and -ing when the syllable carrying it is
+# stressed, and nothing in the spelling of an English word records where the stress
+# falls. A one-syllable verb is stressed on its only syllable, so those are read off
+# the shape of the word; the longer ones that take the stress at the end are listed,
+# and this is all of them in the verb list.
+FINAL_STRESS = ("admit", "allot", "begin", "commit", "corral", "debug", "defer",
+                "deter", "emit", "equip", "forget", "format", "occur", "permit",
+                "prefer", "program", "propel", "refer", "regret", "submit")
+
 # Nouns are stored in the singular and pluralised when rendered. Spelling rules
 # cover most of the list; these are the ones they get wrong.
 IRREGULAR_PLURALS = {
@@ -51,6 +97,12 @@ PLURAL_SIBILANTS = ("s", "x", "z", "ch", "sh")
 # suppletive; the rest take the ordinary third-person -s in the singular.
 COPULA_FORMS = {"be": ("is", "are")}
 FIRST_PERSON_COPULA = {"be": "am"}
+
+# The auxiliaries the constructions supply, none of them drawn. See verb_phrase.
+PROGRESSIVE_AUXILIARY = "be"
+PERFECT_AUXILIARY = "have"
+DO_SUPPORT = "do"
+
 THIRD_PERSON = ("he", "it", "she")
 # "i" and "you" take the same verb form as a plural subject, except for the copula.
 FIRST = "first"
@@ -74,7 +126,8 @@ ALWAYS_CAPITAL = {FIRST_PERSON_PRONOUN: "I"}
 # Slots that draw from another list rather than one of their own. A bare noun
 # phrase carries no determiner, which is how mass nouns, weekdays and bare
 # plurals are used.
-SLOT_SOURCE = {"bare_noun": "noun", "bare_plural": "noun", "imperative": "verb"}
+SLOT_SOURCE = {"bare_noun": "noun", "bare_plural": "noun", "imperative": "verb",
+               "perfect": "verb", "progressive": "verb"}
 BARE = ("mass", "weekday", "bare_noun", "bare_plural", "proper")
 
 # BARE is a promise to the renderer, and a constraint on every structure. A
@@ -114,16 +167,39 @@ WIDTH = "*"
 # promise bits rather than a count and can spend a word on "Abu Dhabi" freely.
 PROPER_WIDTHS = (1,)
 
+# A slot written "verb!" renders its verb phrase in the negative. Polarity is settled
+# by the shape rather than drawn, so the attacker knows it the moment the shape is
+# public and it is worth no bits -- and that is the point. A drawn polarity would be
+# one bit at no chunk cost, but it would leave the reader unable to predict whether the
+# phrase they are memorising says a thing or its opposite, which is the one thing the
+# shapes exist to protect.
+NEGATION = "!"
+
+# What a construction adds to the single word a slot draws. A perfect or a progressive
+# brings its own auxiliary; negating adds "not", and adds "do" with it where there is
+# no auxiliary to hang it on. Either way the slot is still one draw and one chunk.
+AUXILIARY_WORDS = {"perfect": 1, "progressive": 1}
+NEGATIVE_WORDS = {"copula": 1, "perfect": 1, "progressive": 1, "verb": 2, "imperative": 2}
+
 
 def base_slot(slot):
-    """The list a slot draws from, whatever width it was asked for."""
-    return slot.split(WIDTH)[0]
+    """The list a slot draws from, whatever width or polarity it was marked with."""
+    return slot.split(WIDTH)[0].rstrip(NEGATION)
+
+
+def negated(slot):
+    """Whether a slot renders its verb phrase in the negative."""
+    return slot.endswith(NEGATION)
 
 
 def slot_width(slot):
     """How many words a slot renders as. One, unless it says otherwise."""
     _, marked, width = slot.partition(WIDTH)
-    return int(width) if marked else 1
+    if marked:
+        return int(width)
+    base = base_slot(slot)
+    return (1 + AUXILIARY_WORDS.get(base, 0)
+            + (NEGATIVE_WORDS[base] if negated(slot) else 0))
 
 STRUCTURES = (
     ("article", "adjective", "noun", "verb", "preposition", "article", "adjective", "noun"),
@@ -338,7 +414,7 @@ BASELINES = {
     "signal": "believe in the power of the signal of the noise",
     "aunt": "your aunt planted silver maples in a corner of her garden on tuesday",
     "vessels": "vessels of fortune are soft-spoken and polite",
-    "fiscal": "fiscal responsibility begins at youth and fades in college and returns in adulthood",
+    "fiscal": "fiscal responsibility begins at youth and is lost in college and returns in adulthood",
     "petty": "petty still is the watchful eye of mother",
     "camels": "crafty quiet camels kick carbon quickly",
     "answer": "the answer key is the answer is the key",
@@ -353,19 +429,19 @@ SHAPES = {
     "aunt": ("article", "noun", "verb", "adjective", "bare_plural", "preposition", "article", "noun",
              "preposition", "article", "noun", "preposition", "weekday"),
     "vessels": ("bare_plural", "preposition", "mass", "copula", "adjective", "conjunction", "adjective"),
-    "fiscal": ("adjective", "mass", "verb", "preposition", "mass", "conjunction", "verb", "preposition",
-               "mass", "conjunction", "verb", "preposition", "mass"),
+    "fiscal": ("adjective", "mass", "verb", "preposition", "mass", "conjunction", "perfect",
+               "preposition", "mass", "conjunction", "verb", "preposition", "mass"),
     "petty": ("adjective", "adverb", "copula", "article", "adjective", "noun", "preposition", "bare_noun"),
     "camels": ("adjective", "adjective", "bare_plural", "verb", "mass", "adverb"),
     "answer": ("article", "noun", "noun", "copula", "article", "=1", "copula", "article", "=2"),
     "hope": ("copula", "article", "adjective", "noun", "adverb", "article", "=2", "=3",
              "subordinator", "pronoun", "adverb", "verb", "=3"),
-    "cayman": ("pronoun", "verb", "preposition", "proper"),
-    "smoky": ("proper", "verb", "preposition", "mass"),
+    "cayman": ("pronoun", "progressive", "preposition", "proper"),
+    "smoky": ("proper", "verb!", "preposition", "mass"),
 }
 
 CHUNKED = ("noun", "verb", "adjective", "adverb", "mass", "weekday", "bare_noun", "bare_plural",
-           "imperative", "proper")
+           "imperative", "proper", "perfect", "progressive")
 
 # Content slots carry both cases. A list of 1296 lowercase words plus its 1296
 # capitalised counterparts is 2592 entries: exactly +1 bit, and still dice-clean —
@@ -379,7 +455,7 @@ CHUNKED = ("noun", "verb", "adjective", "adverb", "mass", "weekday", "bare_noun"
 # PROPER_SLOTS are excluded. Their natural form is already capitalised and stored
 # that way, so a lowercase variant would be the odd one rather than the marked one.
 CASED = ("noun", "verb", "adjective", "adverb", "mass", "bare_noun", "bare_plural",
-         "imperative")
+         "imperative", "perfect", "progressive")
 
 # --- Clause structure -------------------------------------------------------
 #
@@ -400,10 +476,12 @@ CASED = ("noun", "verb", "adjective", "adverb", "mass", "bare_noun", "bare_plura
 #   fortune   nominal, role closed   does not become the subject
 #   are       agrees with plural     read "is" until this rule was written
 #
-# And "fiscal responsibility begins at youth and fades in college": "and" reopens
-# the role, no nominal arrives before "fades", so the old subject carries forward.
+# And "fiscal responsibility begins at youth and has faded in college": "and" reopens
+# the role, no nominal arrives before "has", so the old subject carries forward.
 NOMINAL = ("noun", "bare_plural", "proper", "mass", "weekday", "bare_noun")
-CLOSES_SUBJECT = ("preposition", "verb", "imperative", "pronoun")
+# Slots that render a verb phrase, and so read the subject rather than just the word.
+VERBAL = ("verb", "imperative", "copula", "perfect", "progressive")
+CLOSES_SUBJECT = ("preposition", "verb", "imperative", "pronoun", "perfect", "progressive")
 OPENS_CLAUSE = ("conjunction", "subordinator")
 
 # Recall is bounded at roughly seven chunks. A shape is judged by what it carries
@@ -419,8 +497,8 @@ GROWTH = {
     "camels": ("adjective",),
     "answer": ("copula", "article", "=1"),
     "hope": ("conjunction", "adverb", "verb", "=3"),
-    "cayman": ("conjunction", "pronoun", "verb", "proper"),
-    "smoky": ("conjunction", "verb", "preposition", "mass"),
+    "cayman": ("conjunction", "pronoun", "progressive", "proper"),
+    "smoky": ("conjunction", "verb!", "preposition", "mass"),
 }
 
 
@@ -617,9 +695,72 @@ def conjugate(verb):
         return IRREGULAR_VERBS[head]
     if head.endswith(SIBILANT_ENDINGS):
         return head + "es"
-    if head.endswith("y") and len(head) > 1 and head[-2] not in "aeiou":
+    if head.endswith("y") and len(head) > 1 and head[-2] not in VOWELS:
         return head[:-1] + "ies"
     return head + "s"
+
+
+def syllables(stem):
+    """Vowel groups, which is as close to syllables as the doubling rule needs."""
+    return sum(1 for index, letter in enumerate(stem)
+               if letter in VOWELS_WITH_Y
+               and (index == 0 or stem[index - 1] not in VOWELS_WITH_Y))
+
+
+def doubles_final_consonant(stem):
+    """Whether -ed and -ing double the last letter: "trip" to "tripped", "tripping"."""
+    if len(stem) < 3 or stem[-1] in VOWELS + "wxy" or stem[-2] not in VOWELS:
+        return False
+    # "qu" is a consonant cluster English spells with a vowel letter, so the tail of
+    # "equip" is the same shape as "trip" and doubles the same way.
+    if stem[-3] in VOWELS_WITH_Y and stem[-4:-2] != "qu":
+        return False
+    return stem in FINAL_STRESS or syllables(stem) == 1
+
+
+def past_participle(verb_word):
+    """The form the perfect takes: "fade" to "faded", "lose" to "lost"."""
+    if is_capitalized(verb_word):
+        return upper_first(past_participle(lower_first(verb_word)))
+    head, separator, tail = verb_word.partition(" ")
+    if separator:
+        return f"{past_participle(head)}{separator}{tail}"
+    if head in IRREGULAR_PARTICIPLES:
+        return IRREGULAR_PARTICIPLES[head]
+    if head.endswith("c"):
+        # The c keeps its hard sound only if a k is written in: "mimicked".
+        return head + "ked"
+    if head.endswith("e"):
+        return head + "d"
+    if head.endswith("y") and len(head) > 1 and head[-2] not in VOWELS:
+        return head[:-1] + "ied"
+    if doubles_final_consonant(head):
+        return head + head[-1] + "ed"
+    return head + "ed"
+
+
+def present_participle(verb_word):
+    """The form the progressive takes: "vacation" to "vacationing".
+
+    No table: the irregular past participles are irregular in their stem, and -ing
+    leaves the stem alone. What is left is spelling, and the same three rules the past
+    participle uses -- the doubled consonant, the c that needs a k, the dropped e --
+    with one more for the i that cannot stand before another i.
+    """
+    if is_capitalized(verb_word):
+        return upper_first(present_participle(lower_first(verb_word)))
+    head, separator, tail = verb_word.partition(" ")
+    if separator:
+        return f"{present_participle(head)}{separator}{tail}"
+    if head.endswith("ie"):
+        return head[:-2] + "ying"
+    if head.endswith("c"):
+        return head + "king"
+    if head.endswith("e") and not head.endswith("ee"):
+        return head[:-1] + "ing"
+    if doubles_final_consonant(head):
+        return head + head[-1] + "ing"
+    return head + "ing"
 
 
 def pluralize(noun_word):
@@ -629,17 +770,54 @@ def pluralize(noun_word):
         return IRREGULAR_PLURALS[noun_word]
     if noun_word.endswith(PLURAL_SIBILANTS):
         return noun_word + "es"
-    if noun_word.endswith("y") and len(noun_word) > 1 and noun_word[-2] not in "aeiou":
+    if noun_word.endswith("y") and len(noun_word) > 1 and noun_word[-2] not in VOWELS:
         return noun_word[:-1] + "ies"
     return noun_word + "s"
 
 
-def inflect_copula(lemma, number):
+def inflect_finite(lemma, number):
+    """The finite form of a lemma for its subject.
+
+    One rule for every word that can head a verb phrase: a drawn copula, and the "be",
+    "have" and "do" the constructions below supply. They agree the same way, and only
+    "be" is suppletive, which the table already holds.
+    """
     if number == FIRST:
         return FIRST_PERSON_COPULA.get(lemma, lemma)
     if lemma in COPULA_FORMS:
         return COPULA_FORMS[lemma][0 if number == SINGULAR else 1]
     return conjugate(lemma) if number == SINGULAR else lemma
+
+
+def verb_phrase(slot, word, number, negative):
+    """A verbal slot rendered whole: auxiliary, negative and main verb.
+
+    The auxiliary is fixed by the construction rather than drawn. Only "be" forms a
+    progressive and only "have" a perfect, so drawing one from the copula list would
+    give "we seem vacationing"; each costs a word and is worth no bits, which is the
+    bargain the "a"/"an" rule strikes too.
+
+    The negative goes after the first auxiliary, which is where English puts it. A
+    copula is its own and the other two constructions bring one, so "not" simply
+    follows. A bare finite verb has none, so "do" is supplied and takes the agreement
+    the main verb then gives up: "does not smell", never "does not smells". An
+    imperative agrees with nothing and borrows the bare "do".
+    """
+    if slot == "copula":
+        auxiliary, main = inflect_finite(word, number), ""
+    elif slot == "progressive":
+        auxiliary, main = inflect_finite(PROGRESSIVE_AUXILIARY, number), present_participle(word)
+    elif slot == "perfect":
+        auxiliary, main = inflect_finite(PERFECT_AUXILIARY, number), past_participle(word)
+    elif slot == "imperative":
+        auxiliary, main = (DO_SUPPORT if negative else ""), word
+    elif negative:
+        # A bare finite verb, which has no auxiliary of its own to negate.
+        auxiliary, main = inflect_finite(DO_SUPPORT, number), word
+    else:
+        auxiliary, main = "", (conjugate(word) if number == SINGULAR else word)
+    parts = (auxiliary, "not", main) if negative else (auxiliary, main)
+    return " ".join(part for part in parts if part)
 
 
 def source_slot(structure, index):
@@ -660,6 +838,8 @@ def render(structure, words):
             slot = structure[index]
         # A width is a promise about the draw, not about the grammar, so everything
         # below reads the list the slot draws from rather than how it was spelled.
+        # Polarity is the exception: it is grammar, and the shape is where it is set.
+        negative = negated(slot)
         slot = base_slot(slot)
         word = words[index]
         if slot == "article":
@@ -679,10 +859,8 @@ def render(structure, words):
             subject = SINGULAR if word in THIRD_PERSON else (
                 FIRST if word == FIRST_PERSON_PRONOUN else PLURAL)
             word = ALWAYS_CAPITAL.get(word, word)
-        elif slot == "verb":
-            word = word if subject != SINGULAR else conjugate(word)
-        elif slot == "copula":
-            word = inflect_copula(word, subject)
+        elif slot in VERBAL:
+            word = verb_phrase(slot, word, subject, negative)
         rendered.append(word)
 
         # Clause bookkeeping, after the word is rendered so that a verb still reads

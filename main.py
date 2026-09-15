@@ -109,7 +109,7 @@ def roll_phrase(structure, pools, prompts=None, source=None):
             words.append(words[int(slot[1:])])
             continue
         pool = grammar.pool_for(structure, index, pools)
-        words.append(roll_choice(slot, pool, prompts, source))
+        words.append(roll_choice(grammar.base_slot(slot), pool, prompts, source))
     return words
 
 
@@ -122,7 +122,7 @@ def list_shapes(pools):
     print(f"{'shape':<9}{'words':>6}{'chunks':>7}{'bits':>7}  baseline")
     for name in sorted(grammar.SHAPES, key=lambda n: -grammar.structure_bits(grammar.grow(n), pools)):
         grown = grammar.grow(name)
-        print(f"{name:<9}{len(grown):>6}{grammar.chunks(grown):>7}"
+        print(f"{name:<9}{grammar.word_count(grown):>6}{grammar.chunks(grown):>7}"
               f"{grammar.structure_bits(grown, pools):>7.1f}  {grammar.BASELINES[name]}")
 
 

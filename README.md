@@ -263,7 +263,7 @@ than referred to by name:
 | signal | believe in the power of the signal of the noise |
 | aunt | your aunt planted silver maples in a corner of her garden on tuesday |
 | vessels | vessels of fortune are soft-spoken and polite |
-| fiscal | fiscal responsibility begins at youth and fades in college and returns in adulthood |
+| fiscal | fiscal responsibility begins at youth and is lost in college and returns in adulthood |
 | petty | petty still is the watchful eye of mother |
 | camels | crafty quiet camels kick carbon quickly |
 | answer | the answer key is the answer is the key |
@@ -299,7 +299,7 @@ bits is simply better.
 | shape | baseline | words | chunks | bits | strength |
 |---|---|---|---|---|---|
 | aunt | your aunt planted silver maples in a corner of her garden on tuesday | 13 | 7 | 98.1 | strong |
-| fiscal | fiscal responsibility begins at youth and fades in college and returns in adulthood | 13 | 8 | 96.1 | strong |
+| fiscal | fiscal responsibility begins at youth and is lost in college and returns in adulthood | 14 | 8 | 96.1 | strong |
 | signal | believe in the power of the signal of the noise | 10 | 4 | 74.6 | adequate |
 | hope | is a lost hope ever a lost hope if you never lost hope | 13 | 5 | 70.8 | adequate |
 | petty | petty still is the watchful eye of mother | 8 | 5 | 65.8 | adequate |
@@ -361,7 +361,7 @@ Grown until one more growth phrase would overrun seven chunks, the order settles
 | signal | 19 | 7 | 138.8 | excessive |
 | aunt | 13 | 7 | 98.1 | strong |
 | petty | 12 | 7 | 97.5 | strong |
-| fiscal | 13 | 8 | 96.1 | strong |
+| fiscal | 14 | 8 | 96.1 | strong |
 | hope | 17 | 7 | 94.5 | strong |
 | vessels | 13 | 7 | 90.7 | strong |
 | camels | 7 | 7 | 69.8 | adequate |
@@ -856,7 +856,7 @@ The rule now is that the subject of a clause is its **first** nominal. A nominal
 after a preposition is inside a phrase and a nominal after a verb is an object, so
 neither takes over; a conjunction or subordinator opens a clause that may name a new
 subject, and carries the old one forward if it does not. That last part is what keeps
-`fiscal responsibility begins at youth and fades in college` agreeing across three
+`fiscal responsibility begins at youth and has faded in college` agreeing across three
 clauses with one subject.
 
 The rule lives in `grammar.py` as three named sets — `NOMINAL`, `CLOSES_SUBJECT` and
@@ -895,6 +895,147 @@ prices any structure, and the cased pools make case-sensitivity explicit — so 
 that parses a user-supplied phrase, matches each word to a slot, and reports the bits
 it would have carried is a natural next step. Until then this generates phrases and
 does not judge them.
+
+## Verb forms
+
+Two baselines needed a verb form the generator could not build, and one needed a
+polarity it could not express:
+
+```
+fiscal   fiscal responsibility begins at youth and IS LOST in college and returns in adulthood
+cayman   we ARE VACATIONING in grand cayman
+smoky    the great smoky mountains DON'T smell like marshmallows
+```
+
+`fiscal` settled for a third coordinated finite clause, `cayman` for a finite verb,
+and `smoky` rendered the opposite of what it meant. All three shapes were right; the
+verb forms were not.
+
+None of the three costs a bit. A participle is an inflection of a verb already drawn,
+so it is a spelling rule of the same kind as `a`/`an`, and polarity is written into
+the shape, which is public. What they buy is reach: three more ways to say a thing
+inside the same seven-chunk budget.
+
+### The perfect, not the passive
+
+`is lost` is a passive, and a passive needs a transitive verb. The verb list carries
+no transitivity tag and a good deal of the list is intransitive, so a passive slot
+drawing from it would produce `is arrived` and `is blossomed` as readily as `is lost`.
+
+That is not a hypothetical. A hundred verbs were drawn from the list with a fixed
+seed and read one at a time, asking only whether `is <participle>` is English.
+Seventeen were not: *abide, battle, blossom, blush, brood, bulge, compete, escape,
+hop, hope, overflow, proceed, seem, shimmer, sit, stare, trek*. Roughly one verb in
+six, and a phrase using the slot draws one — ungrammatical, not merely odd, and the
+generator already asks the reader to forgive enough.
+
+The perfect has no such requirement. `have` plus a past participle is grammatical for
+every verb in the list, transitive or not, and it needs exactly the machinery the
+passive would have needed:
+
+```
+Fiscal responsibility begins at youth and has faded in college and returns in adulthood
+```
+
+So the past participle is built and the perfect is what spends it. Fixing the passive
+means tagging 1296 verbs for transitivity, which is a word-list job rather than a
+grammar one.
+
+### Past participles
+
+A table and five rules. The table holds 104 irregulars — `lose` → `lost`, `write` →
+`written`, `break` → `broken` — sized like `IRREGULAR_PLURALS`, which holds 36, and a
+test asserts every entry is a verb the list actually contains.
+
+The rules cover the rest. Three of the five are shared with the present participle,
+so they are written once and read twice:
+
+| rule | past | present |
+|---|---|---|
+| final `e` | `fade` → `faded` | `fade` → `fading` |
+| final `c` takes a `k` | `mimic` → `mimicked` | `mimic` → `mimicking` |
+| doubled final consonant | `trip` → `tripped` | `trip` → `tripping` |
+| consonant + `y` | `carry` → `carried` | `carry` → `carrying` |
+| `i` and `e` before `ing` | — | `tie` → `tying` |
+
+The doubling rule is the one that can go wrong quietly. A single consonant after a
+single vowel doubles when the syllable carrying it is stressed, and nothing in the
+spelling of an English word records where the stress falls. So the rule is split: a
+one-syllable verb is stressed on its only syllable and is read off the shape of the
+word, and the 20 longer verbs in the list that take the stress at the end are named in
+`FINAL_STRESS`. 114 of the 1296 verbs double, and the count is asserted — a verb added
+to `FINAL_STRESS` that is not of the right shape would not change it, and would be
+caught.
+
+Two spellings need saying out loud. `y` counts as a vowel for the letter before the
+final one, which is what keeps `kayak` from becoming *kayakked*. And `qu` is a
+consonant cluster that English spells with a vowel letter, so the tail of `equip` is
+the same shape as `trip` and doubles the same way.
+
+### Progressives
+
+`be` plus a present participle, which reaches `are vacationing`:
+
+```
+We are vacationing in Grand Cayman
+```
+
+The auxiliary is fixed by the construction rather than drawn. Only `be` forms a
+progressive, and the copula list holds eight lemmas — `become`, `feel`, `look`,
+`remain`, `seem`, `sound`, `stay` and `be` — so drawing one would give `we seem
+vacationing`. The progressive of a stative verb reads oddly, `is needing` and `is
+wanting`, but it is marked rather than ill-formed, which is the difference between
+this and the passive.
+
+### Negation
+
+`do not` plus the base verb, agreeing with the subject exactly as the verb would have:
+
+```
+The Great Smoky Mountains do not smell like marshmallows
+```
+
+English hangs the negative on the first auxiliary of the verb phrase. A copula is its
+own auxiliary and a perfect or progressive brought one, so `not` simply follows it —
+`is not`, `has not faded`, `are not vacationing`. A bare finite verb has none, so `do`
+is supplied, and it takes the agreement the main verb then gives up: `does not smell`,
+never *does not smells*.
+
+**No contraction.** `don't` carries an apostrophe, and the word lists deliberately
+hold no punctuation a user has to type. `do not` matches the rest of the output, and a
+test renders every structure the generator may draw and fails on an apostrophe
+anywhere in the result.
+
+**Polarity is not drawn.** A shape either negates or it does not, and the shape is
+public, so negation is worth zero bits. It could have been a coin — one bit at no
+chunk cost, which is the bargain the determiners strike — and that was not taken. A
+drawn polarity leaves the reader unable to predict whether the phrase they are
+memorising says a thing or its opposite, which is the one thing the shapes protect.
+
+### What the markers cost, and why `--words` never uses them
+
+A slot written `verb!` renders its verb phrase in the negative; `perfect` and
+`progressive` draw from the verb list and render two words. Each is still one draw and
+one chunk, and worth exactly what a `verb` slot is worth:
+
+| slot | renders | words | chunks | bits |
+|---|---|---|---|---|
+| `verb` | `smells` | 1 | 1 | 11.34 |
+| `verb!` | `do not smell` | 3 | 1 | 11.34 |
+| `copula!` | `is not` | 2 | 0 | 3.00 |
+| `perfect` | `has faded` | 2 | 1 | 11.34 |
+| `perfect!` | `has not faded` | 3 | 1 | 11.34 |
+| `progressive` | `is vacationing` | 2 | 1 | 11.34 |
+| `progressive!` | `is not vacationing` | 3 | 1 | 11.34 |
+
+Which is why `--words N` never builds one. The planner takes the most bits a length
+will carry, and an auxiliary spends a word on nothing; `SHOWS` cannot seat one either,
+because every entry there has to be free at its length and an auxiliary never is.
+`perfect` and `progressive` are shape-only slots, like the repeat frame — reachable
+through `--shape` and through the default draw, which promise bits rather than a
+count. A test asserts both halves of that: the two slots are the only ones `--words`
+cannot reach, and the reason is the width they cost against the bits they do not buy.
+
 
 ## Word lists
 
@@ -1081,8 +1222,6 @@ Recorded as issues rather than left in the margins:
 
 | | |
 |---|---|
-| [#12](https://github.com/ncarsner/passphrase-cipher/issues/12) | Past participles — `is lost in college`, `are vacationing` |
-| [#13](https://github.com/ncarsner/passphrase-cipher/issues/13) | Negation — `do not smell` |
 | [#14](https://github.com/ncarsner/passphrase-cipher/issues/14) | Validate a phrase the user chose |
 | [#18](https://github.com/ncarsner/passphrase-cipher/issues/18) | Mixed case at 50/50 is visual noise, not distinctiveness |
 
