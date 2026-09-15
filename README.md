@@ -41,7 +41,7 @@ adjective: roll 5 dice > 11111
 
 Options:
 
-- `--rotate day|hour` — how often the date key advances, and with it the phrase
+- `--rotate week|day|hour` — how often the date key advances, and with it the phrase
 - `--bits N` — minimum entropy target, default 77.5 (six-word EFF diceware parity)
 - `--count N` — several phrases at once, random mode only
 - `--words N` — build a phrase of exactly N words instead of drawing a structure; any
@@ -139,8 +139,29 @@ at twenty-four words there is room for one.
 
 ## Rotation
 
-`--rotate day` gives one phrase per day; `--rotate hour` gives one per hour. The date
-key names the day it was made, and nothing else moves it.
+`--rotate week` gives one phrase per week, `--rotate day` one per day, `--rotate
+hour` one per hour. The key names the period it was made in and nothing finer, so
+nothing below the cadence moves it.
+
+A week key is the one that cannot be read off the calendar date. The days of a week
+straddle two months most months of the year and two years once, so a key built from
+the month and the day of the month would change inside the week it was naming. It is
+built from the ISO week and the ISO year instead, and a week belongs to the year
+holding its Thursday:
+
+| date | day key names | week key names |
+|---|---|---|
+| Mon 28 Dec 2026 | december, twenty eight, twenty six | week fifty three twenty six |
+| Fri 1 Jan 2027 | january, one, twenty seven | week fifty three twenty six |
+| Mon 4 Jan 2027 | january, four, twenty seven | week one twenty seven |
+
+New Year's Day falls in the last week of the year before it, and the key says so.
+
+Two digits of year sets the horizon. A week key names a distinct week for ninety-nine
+years and repeats after a hundred; a day key lasts four hundred, because naming the
+weekday pins it to the Gregorian cycle. A week key has no weekday to name — naming one
+would move it inside the week it is naming — so it runs out sooner. Both horizons are
+asserted rather than assumed, and the test scans forward from the day it runs.
 
 That is a change. The date used to be shifted a day either way by the hour — `hour %
 3` selected today, tomorrow or yesterday — so `--rotate day` produced **three**
@@ -829,7 +850,6 @@ Recorded as issues rather than left in the margins:
 | [#15](https://github.com/ncarsner/passphrase-cipher/issues/15) | Satisfy composition policies with a random affix |
 | [#17](https://github.com/ncarsner/passphrase-cipher/issues/17) | Record where the word lists came from |
 | [#18](https://github.com/ncarsner/passphrase-cipher/issues/18) | Mixed case at 50/50 is visual noise, not distinctiveness |
-| [#26](https://github.com/ncarsner/passphrase-cipher/issues/26) | `--rotate` offers only day and hour |
 
 Three baselines cannot be reproduced at all, and not for want of grammar. `hope`
 turns on a part-of-speech pun, `camels` on alliteration, `aunt` on narrative. All
