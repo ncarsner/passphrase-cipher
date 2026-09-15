@@ -1,6 +1,7 @@
 import io
 import os
 import re
+import string
 import sys
 import unittest
 from collections import Counter
@@ -11,6 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+import affix
 import derive
 import dice
 import entropy
@@ -863,9 +865,6 @@ class Cli(unittest.TestCase):
         self.assertTrue(outputs[0].strip())
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class RecallBudget(unittest.TestCase):
     def setUp(self):
@@ -1671,6 +1670,41 @@ class DocumentedFigures(unittest.TestCase):
         self.assertIn(f"{len(compound)} of the {len(self.pools['proper'])} entries are more "
                       f"than one word", prose)
 
+    def test_the_readme_prices_the_affix(self):
+        """Every row of the affix table, derived rather than transcribed."""
+        symbols = len(affix.SYMBOLS)
+        # The two rows the section turns on are bold: the one worth nothing and the
+        # one that ships.
+        rows = (
+            ("a fixed suffix such as `A1!`", 0.0, True),
+            ("one random digit", log2(10), False),
+            ("one random symbol", log2(symbols), False),
+            ("**one upper, one digit, one symbol, fixed order**",
+             log2(26 * 10 * symbols), True),
+            ("the same, in a random order", log2(26 * 10 * symbols) + log2(6), False),
+            ("two random printable characters", log2(entropy.PRINTABLE ** 2), False),
+            ("three random printable characters", log2(entropy.PRINTABLE ** 3), False),
+        )
+        for label, bits, bold in rows:
+            shown = f"**{bits:.2f}**" if bold else f"{bits:.2f}"
+            self.assertIn(f"| {label} | {shown} |", self.readme, label)
+        self.assertAlmostEqual(affix.bits(), log2(26 * 10 * symbols))
+
+    def test_the_readme_quotes_the_shipped_symbol_set(self):
+        self.assertIn(f"What is left is {len(affix.SYMBOLS)} marks", self.readme)
+        self.assertIn(" ".join(affix.SYMBOLS), self.readme)
+        self.assertIn(f"costs {log2(len(string.punctuation)) - log2(len(affix.SYMBOLS)):.2f} "
+                      f"bits against the full {len(string.punctuation)}", self.readme)
+
+    def test_the_readme_quotes_what_the_affix_adds(self):
+        plain = grammar.structure_bits(grammar.structure_of_length(13), self.pools)
+        folded = grammar.structure_bits(grammar.structure_of_length(13),
+                                        grammar.build_pools(mixed_case=False))
+        prose = " ".join(self.readme.split())
+        self.assertIn(f"**+{affix.bits():.2f} bits**", prose)
+        self.assertIn(f"is {plain + affix.bits():.1f} bits, and "
+                      f"{folded + affix.bits():.1f} if the receiving system normalises", prose)
+
     def test_the_readme_counts_the_determiners(self):
         from _articles import article
         drawn = set(article) - set(grammar.SPELLING_ONLY)
@@ -2078,3 +2112,126 @@ class ContentListPurity(unittest.TestCase):
             count, span, accepted = dice.reach(len(self.pools[slot]))
             self.assertEqual(len(self.pools[slot]), 6 ** 4, slot)
             self.assertEqual(accepted, span, slot)
+
+
+class CompositionAffix(unittest.TestCase):
+    """--affix bolts on the classes a phrase of words has none of."""
+
+    def run_cli(self, argv, stdin=None):
+        out, err = io.StringIO(), io.StringIO()
+        stdout, stderr, original = sys.stdout, sys.stderr, sys.stdin
+        sys.stdout, sys.stderr = out, err
+        if stdin is not None:
+            sys.stdin = stdin
+        try:
+            main.main(argv)
+        finally:
+            sys.stdout, sys.stderr, sys.stdin = stdout, stderr, original
+        return out.getvalue(), err.getvalue()
+
+    # Spelled out rather than derived from UNSAFE. Checking SYMBOLS against the
+    # constant it is built from cannot fail -- dropping a mark from UNSAFE would let
+    # it into the set and take it out of the check in the same edit. Widening or
+    # narrowing the set has to be a deliberate change here too.
+    SHIPPED = "!#$%&()*+-.:=?@[]^_{}~"
+
+    def test_the_symbol_set_is_safe_punctuation_and_nothing_else(self):
+        self.assertEqual(affix.SYMBOLS, self.SHIPPED)
+        self.assertTrue(set(affix.SYMBOLS) <= set(string.punctuation))
+        self.assertEqual(len(affix.SYMBOLS), len(set(affix.SYMBOLS)))
+        for mark in "'\"`\\<>|;/, ":
+            self.assertNotIn(mark, affix.SYMBOLS, mark)
+
+    def test_the_symbol_set_is_smaller_than_the_class_model_and_says_so(self):
+        """entropy counts 33 symbols because it counts the space. An affix cannot."""
+        self.assertEqual(entropy.CHARACTER_CLASSES["symbols"], 33)
+        self.assertEqual(len(string.punctuation), 32)
+        self.assertLess(len(affix.SYMBOLS), len(string.punctuation))
+
+    def test_the_bits_are_the_product_of_the_three_alphabets(self):
+        sizes = [len(characters) for _, characters in affix.ALPHABETS]
+        self.assertEqual(sizes, [26, 10, len(affix.SYMBOLS)])
+        self.assertAlmostEqual(affix.bits(), log2(26 * 10 * len(affix.SYMBOLS)))
+
+    def test_a_draw_takes_one_character_from_each_class_in_order(self):
+        stream = derive.KeyStream("secret", "context")
+        for _ in range(50):
+            drawn = affix.draw(stream)
+            self.assertEqual(len(drawn), len(affix.ALPHABETS))
+            for character, (_, characters) in zip(drawn, affix.ALPHABETS):
+                self.assertIn(character, characters)
+
+    def test_every_class_a_policy_asks_for_is_present(self):
+        out, _ = self.run_cli(["--words", "13", "--affix", "--quiet"])
+        phrase = out.strip()
+        self.assertTrue(any(c.islower() for c in phrase), phrase)
+        self.assertTrue(any(c.isupper() for c in phrase), phrase)
+        self.assertTrue(any(c.isdigit() for c in phrase), phrase)
+        self.assertTrue(any(c in affix.SYMBOLS for c in phrase), phrase)
+
+    def test_the_affix_does_not_change_the_phrase_it_is_added_to(self):
+        """Drawn after the words, so asking for one cannot move the phrase under you."""
+        os.environ["PASSPHRASE_SECRET"] = "steady"
+        try:
+            argv = ["--mode", "derived", "--words", "9", "--at", "2026-03-04", "--quiet"]
+            plain, _ = self.run_cli(argv)
+            affixed, _ = self.run_cli(argv + ["--affix"])
+        finally:
+            del os.environ["PASSPHRASE_SECRET"]
+        self.assertTrue(affixed.strip().startswith(plain.strip()))
+        self.assertEqual(len(affixed.strip()), len(plain.strip()) + len(affix.ALPHABETS))
+
+    def test_the_word_count_survives_the_affix(self):
+        """No separator, so --words N still promises N."""
+        for length in (5, 9, 13):
+            out, _ = self.run_cli(["--words", str(length), "--affix", "--quiet"])
+            self.assertEqual(len(out.split()), length, out)
+
+    def test_a_derived_affix_is_reproducible(self):
+        os.environ["PASSPHRASE_SECRET"] = "steady"
+        try:
+            argv = ["--mode", "derived", "--words", "7", "--at", "2026-03-04",
+                    "--label", "mail", "--affix", "--quiet"]
+            first, _ = self.run_cli(argv)
+            second, _ = self.run_cli(argv)
+            elsewhere = ["bank" if part == "mail" else part for part in argv]
+            other, _ = self.run_cli(elsewhere)
+        finally:
+            del os.environ["PASSPHRASE_SECRET"]
+        self.assertEqual(first, second)
+        self.assertNotEqual(first, other)
+
+    def test_the_reported_entropy_gains_exactly_the_affix(self):
+        plain, without = self.run_cli(["--words", "13"])
+        affixed, with_ = self.run_cli(["--words", "13", "--affix"])
+        before = float(re.search(r"entropy +([\d.]+) bits", without).group(1))
+        after = float(re.search(r"entropy +([\d.]+) bits", with_).group(1))
+        self.assertAlmostEqual(after - before, affix.bits(), places=1)
+
+    def test_normalising_text_does_not_cost_the_affix_anything(self):
+        """26 uppercase letters are 26 distinct letters once folded."""
+        _, without = self.run_cli(["--words", "13"])
+        _, with_ = self.run_cli(["--words", "13", "--affix"])
+        before = float(re.search(r"normalised +([\d.]+) bits", without).group(1))
+        after = float(re.search(r"normalised +([\d.]+) bits", with_).group(1))
+        self.assertAlmostEqual(after - before, affix.bits(), places=1)
+
+    def test_rolling_an_affix_costs_three_rolls(self):
+        pools = grammar.build_pools()
+        structure = grammar.structure_of_length(2)
+        rolls = ["1" * dice.dice_needed(len(grammar.pool_for(structure, index, pools)))
+                 for index, _ in enumerate(structure)]
+        rolls += ["1" * dice.dice_needed(len(characters)) for _, characters in affix.ALPHABETS]
+        out, _ = self.run_cli(["--mode", "dice", "--words", "2", "--affix", "--quiet"],
+                              stdin=io.StringIO("\n".join(rolls) + "\n"))
+        # Every roll is all ones, so every draw is the first entry of its list.
+        self.assertTrue(out.strip().endswith(
+            "".join(characters[0] for _, characters in affix.ALPHABETS)), out)
+
+    def test_the_affix_is_off_unless_asked_for(self):
+        out, _ = self.run_cli(["--words", "13", "--quiet"])
+        self.assertFalse(any(c.isdigit() for c in out), out)
+
+
+if __name__ == "__main__":
+    unittest.main()
