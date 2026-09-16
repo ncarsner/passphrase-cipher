@@ -5,7 +5,7 @@ import string
 import sys
 import unittest
 from collections import Counter
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from datetime import datetime, timedelta
 from math import log2
 from pathlib import Path
@@ -19,6 +19,10 @@ import entropy
 import functions
 import grammar
 import main
+import verify
+
+
+SPELLED = {3: "three", 9: "nine"}
 
 
 class SpelledValues(unittest.TestCase):
@@ -2150,6 +2154,51 @@ class DocumentedFigures(unittest.TestCase):
                                 for name, _ in cited if hasattr(module, name)),
                             test_name)
 
+    def test_the_readme_prices_every_baseline(self):
+        """The ceiling table in "What the baselines are worth", and its ranking."""
+        rows = self.shape_rows(r"^\| (\w+) \| ([\d.]+) \| ([\d.]+) \| (\d+) \|$")
+        self.assertEqual(len(rows), len(grammar.BASELINES))
+        previous = None
+        for name, ceiling, drawn, unread in rows:
+            report = verify.read(grammar.BASELINES[name])
+            self.assertAlmostEqual(report.bits, float(ceiling), places=1, msg=name)
+            self.assertEqual(report.unread, int(unread), name)
+            grown = grammar.structure_bits(grammar.grow(name), self.pools)
+            self.assertAlmostEqual(grown, float(drawn), places=1, msg=name)
+            # The claim the table is making: a phrase somebody wrote is worth less
+            # than the same skeleton drawn. It holds for all ten, so it is asserted
+            # for all ten rather than quoted for the ones where it is widest.
+            self.assertLess(report.bits, grown, name)
+            if previous is not None:
+                self.assertLessEqual(report.bits, previous, f"{name} is out of rank")
+            previous = report.bits
+
+    def test_the_readme_quotes_the_worked_verification(self):
+        """The example run under "Verifying a phrase you chose", line by line."""
+        phrase = "crafty quiet camels kick carbon quickly"
+        self.assertIn(f'echo "{phrase}" | python main.py --verify', self.readme)
+        report = verify.read(phrase)
+        column = max(len(word.word) for word in report.words)
+        for word in report.words:
+            self.assertIn(f"{word.word:<{column}}  {word.reading:<9}{word.bits:>7.1f}",
+                          self.readme, word.word)
+        folded = verify.read(phrase, mixed_case=False)
+        self.assertIn(f"at most {report.bits:.1f} bits ({entropy.strength(report.bits)});",
+                      self.readme)
+        self.assertIn(f"at most {folded.bits:.1f} bits ({entropy.strength(folded.bits)}) "
+                      f"if the receiving system", self.readme)
+
+    def test_the_readme_quotes_only_words_that_are_really_in_no_list(self):
+        """The three it names as unread, and the count it gives the answer baseline."""
+        for word in ("marshmallows", "adulthood", "don't"):
+            self.assertIn(f"`{word}`", self.readme)
+            self.assertEqual(verify.read(word).unread, 1, word)
+        baseline = grammar.BASELINES["answer"]
+        drawn = [word for word in verify.read(baseline).words
+                 if word.reading not in (None, verify.ECHO, verify.SUPPLIED)]
+        self.assertIn(f"`answer` says {SPELLED[len(drawn)]} distinct words in "
+                      f"{SPELLED[len(baseline.split())]}", self.readme)
+
 
 class StructureSelection(unittest.TestCase):
     """The shape is drawn like any other slot, and the date is out of every mode but one."""
@@ -2623,3 +2672,261 @@ class CompositionAffix(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Verification(unittest.TestCase):
+    """`--verify` prices a phrase the generator did not draw. See verify.py."""
+
+    def setUp(self):
+        self.pools = grammar.build_pools()
+
+    def drawn(self, structure, seed):
+        stream = derive.KeyStream(seed, "verify")
+        return grammar.render(structure, grammar.compose(structure, self.pools, stream))
+
+    def reading_of(self, phrase, word):
+        for reading in verify.read(phrase).words:
+            if reading.word == word:
+                return reading
+        self.fail(f"{word!r} is not a word of {phrase!r}")
+
+    def test_every_phrase_the_generator_builds_reads_back_whole(self):
+        """No word of a generated phrase is left in no list.
+
+        The contract that makes the rest of it trustworthy. Every inflection the
+        renderer can write -- a plural, a conjugation, either participle, an "an", a
+        supplied auxiliary, a compound name -- has to be readable back, and a new one
+        that is not shows up here rather than as a silently understated figure.
+        """
+        for structure in grammar.candidate_structures():
+            for seed in range(6):
+                phrase = self.drawn(structure, f"{structure}-{seed}")
+                report = verify.read(phrase)
+                unread = [word.word for word in report.words if word.reading is None]
+                self.assertEqual(unread, [], phrase)
+
+    def test_no_phrase_is_priced_above_what_it_was_drawn_for(self):
+        """The ceiling is a ceiling, against the one phrase whose worth is known."""
+        for mixed_case in (True, False):
+            pools = grammar.build_pools(mixed_case=mixed_case)
+            for structure in grammar.candidate_structures():
+                drawn = grammar.structure_bits(structure, pools)
+                for seed in range(6):
+                    phrase = self.drawn(structure, f"{structure}-{seed}")
+                    report = verify.read(phrase, mixed_case=mixed_case)
+                    self.assertLessEqual(report.bits, drawn + 1e-9, phrase)
+
+    def test_the_smallest_list_a_word_could_come_from_wins(self):
+        """An attacker takes the cheapest reading, so the report takes it too."""
+        overlaps = (("copula", "verb"), ("conjunction", "preposition"),
+                    ("subordinator", "preposition"))
+        for cheap, dear in overlaps:
+            shared = set(self.pools[cheap]) & set(self.pools[dear])
+            self.assertTrue(shared, f"{cheap} and {dear} no longer overlap")
+            self.assertLess(len(self.pools[cheap]), len(self.pools[dear]))
+            for word in sorted(shared):
+                reading = self.reading_of(f"the {word} the", word)
+                self.assertEqual(reading.reading, cheap, word)
+
+    def test_a_word_in_no_list_is_counted_as_nothing(self):
+        stranger = "xylophonics"
+        self.assertNotIn(stranger, {word for pool in self.pools.values() for word in pool})
+        report = verify.read(f"the {stranger}")
+        self.assertEqual(report.unread, 1)
+        self.assertEqual(report.words[-1].reading, None)
+        self.assertEqual(report.words[-1].bits, 0.0)
+
+    def test_a_word_that_can_be_read_is_never_dropped_to_lower_the_total(self):
+        """Fewest bits alone would read every phrase as nothing at all.
+
+        Which is why the reading is chosen on two keys and this one comes first.
+        Drop it and the cheapest reading of any phrase is the empty one, worth zero
+        bits, and the mode reports every passphrase as trivial.
+        """
+        phrase = "the watchful eye of mother"
+        report = verify.read(phrase)
+        self.assertEqual(report.unread, 0)
+        self.assertGreater(report.bits, 0.0)
+
+    def test_an_auxiliary_the_grammar_supplies_is_worth_nothing(self):
+        """A perfect, a progressive and a negative cost what the plain verb costs."""
+        plain = verify.read("the paper fades").bits
+        for phrase in ("the paper has faded", "the paper is fading",
+                       "the paper does not fade", "the paper has not faded"):
+            self.assertAlmostEqual(verify.read(phrase).bits, plain, msg=phrase)
+
+    def test_the_sentence_capital_is_not_worth_a_bit(self):
+        """The first word draws from half a list, exactly as the generator does."""
+        word = "camels"
+        first = self.reading_of(f"{grammar.upper_first(word)} kick carbon", word.capitalize())
+        later = self.reading_of(f"the {word} kick carbon", word)
+        self.assertAlmostEqual(later.bits - first.bits, 1.0)
+
+    def test_a_phrase_typed_without_its_capital_reads_the_same(self):
+        """The capital in first position carries nothing, so it is not asked for."""
+        for phrase in sorted(grammar.BASELINES.values()):
+            bare = verify.read(phrase)
+            capitalized = verify.read(grammar.upper_first(phrase))
+            self.assertAlmostEqual(bare.bits, capitalized.bits, msg=phrase)
+            self.assertEqual(bare.unread, capitalized.unread, phrase)
+
+    def test_a_compound_proper_noun_is_one_draw(self):
+        names = [name for name, _ in self.pools["proper"] if len(name.split()) > 1]
+        self.assertTrue(names)
+        for name in (names[0], max(names, key=lambda n: len(n.split()))):
+            report = verify.read(f"we visit {name}")
+            self.assertEqual(report.words[-1].word, name)
+            self.assertEqual(report.words[-1].reading, "proper")
+            self.assertAlmostEqual(report.words[-1].bits,
+                                   entropy.bits_for([len(self.pools["proper"])]))
+
+    def test_a_word_the_phrase_already_used_is_worth_nothing(self):
+        """Saying it again adds nothing, because the generator has a slot that agrees.
+
+        A repeat draws no word and is worth no bits, so a phrase that echoes itself
+        has to price at what the phrase said once. Charge for the echo and the report
+        rises above what this tool would itself have charged, which is the one
+        direction a ceiling may not move in.
+        """
+        once = verify.read("the watchful eye of mother")
+        twice = verify.read("the watchful eye of mother of mother")
+        self.assertAlmostEqual(twice.bits, once.bits)
+        self.assertEqual([word.reading for word in twice.words[-2:]],
+                         [verify.ECHO, verify.ECHO])
+
+    def test_an_echo_is_recognized_through_a_change_of_number(self):
+        """"=1" repeats a drawn noun, and the determiner can number it either way."""
+        report = verify.read("those zippers sound your zipper")
+        self.assertEqual([word.reading for word in report.words][-1], verify.ECHO)
+        self.assertAlmostEqual(report.words[1].bits, report.bits - report.words[0].bits
+                               - report.words[2].bits - report.words[3].bits)
+
+    def test_an_is_read_as_the_a_it_renders(self):
+        """"an" is a spelling of a drawn "a", so it prices as the determiner it is."""
+        article = entropy.bits_for([len(self.pools["article"])])
+        for phrase in ("an eye", "a camel"):
+            self.assertAlmostEqual(verify.read(phrase).words[0].bits, article, msg=phrase)
+
+    def test_punctuation_does_not_hide_a_word(self):
+        plain = verify.read("the watchful eye of mother")
+        punctuated = verify.read('"The watchful eye, of mother."')
+        self.assertEqual(punctuated.unread, 0)
+        self.assertAlmostEqual(punctuated.bits, plain.bits)
+
+    def test_normalizing_text_still_finds_a_proper_noun(self):
+        """Its capital was never drawn, so flattening it costs nothing.
+
+        The folded table lowers its keys rather than its pools, which is what keeps
+        this true -- a proper noun is worth 1296 either way, and only the lists whose
+        case was a drawn bit lose one.
+        """
+        name = self.pools["proper"][0][0]
+        folded = verify.read(f"we visit {name.lower()}", mixed_case=False)
+        self.assertEqual(folded.unread, 0)
+        self.assertAlmostEqual(folded.words[-1].bits,
+                               entropy.bits_for([len(self.pools["proper"])]))
+
+    def test_normalizing_text_costs_a_bit_for_every_content_word(self):
+        phrase = "The crafty camels kick carbon quickly"
+        mixed = verify.read(phrase)
+        folded = verify.read(phrase, mixed_case=False)
+        content = sum(1 for word in mixed.words if word.reading in grammar.CASED)
+        self.assertEqual(content, 5)
+        self.assertAlmostEqual(mixed.bits - folded.bits, content)
+
+    def test_an_empty_phrase_reads_as_nothing(self):
+        report = verify.read("   ")
+        self.assertEqual(report.words, ())
+        self.assertEqual(report.bits, 0.0)
+
+
+class VerifyCli(unittest.TestCase):
+    def run_verify(self, phrase, *extra):
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            main.main(["--verify", *extra])
+        return out.getvalue(), err.getvalue()
+
+    def setUp(self):
+        self.stdin = sys.stdin
+
+    def tearDown(self):
+        sys.stdin = self.stdin
+
+    def feed(self, phrase):
+        sys.stdin = io.StringIO(phrase + "\n")
+
+    def test_the_figure_is_never_printed_without_its_ceiling(self):
+        """The one thing the mode must not do is read as a verdict."""
+        for extra in ((), ("--quiet",), ("--lowercase",)):
+            self.feed("crafty quiet camels kick carbon quickly")
+            out, err = self.run_verify(None, *extra)
+            self.assertIn("at most", out, extra)
+            self.assertNotIn("at most", err, extra)
+            self.assertIn(main.CEILING[0], err, extra)
+
+    def test_the_table_names_a_list_for_every_word(self):
+        self.feed("crafty quiet camels kick carbon quickly")
+        out, _ = self.run_verify(None)
+        rows = [line.split() for line in out.splitlines() if line and "at most" not in line]
+        self.assertEqual([row[0] for row in rows],
+                         "crafty quiet camels kick carbon quickly".split())
+        self.assertEqual([row[1] for row in rows],
+                         ["adjective", "adjective", "noun", "verb", "mass", "adverb"])
+
+    def test_quiet_drops_the_table_and_keeps_the_figure(self):
+        self.feed("crafty quiet camels kick carbon quickly")
+        loud, _ = self.run_verify(None)
+        self.feed("crafty quiet camels kick carbon quickly")
+        quiet, _ = self.run_verify(None, "--quiet")
+        self.assertEqual(quiet, "".join(line + "\n" for line in loud.splitlines()
+                                        if line.startswith("at most")))
+
+    def test_the_normalized_figure_is_reported_too(self):
+        """What the phrase is worth to a system that flattens its case, as generating
+        a phrase reports as well. --lowercase has already taken it, so there it is the
+        only figure rather than a second one."""
+        phrase = "crafty quiet camels kick carbon quickly"
+        self.feed(phrase)
+        mixed, _ = self.run_verify(None)
+        folded = verify.read(phrase, mixed_case=False)
+        self.assertLess(folded.bits, verify.read(phrase).bits)
+        self.assertIn(f"at most {folded.bits:.1f} bits", mixed)
+        self.assertEqual(mixed.count("at most"), 2)
+        self.feed(phrase)
+        lowered, _ = self.run_verify(None, "--lowercase")
+        self.assertEqual(lowered.count("at most"), 1)
+        self.assertIn(f"at most {folded.bits:.1f} bits", lowered)
+
+    def test_a_phrase_typed_at_a_terminal_is_never_echoed(self):
+        """A phrase somebody is weighing up is a passphrase, so it is read like one."""
+
+        class Terminal(io.StringIO):
+            def isatty(self):
+                return True
+
+        prompts = []
+        original = main.getpass
+        main.getpass = lambda prompt: prompts.append(prompt) or "the watchful eye"
+        try:
+            typed = main.read_phrase(Terminal("read off the screen instead"))
+        finally:
+            main.getpass = original
+        self.assertEqual(typed, "the watchful eye")
+        self.assertEqual(len(prompts), 1)
+
+    def test_a_word_in_no_list_is_reported_as_understating(self):
+        self.feed("the xylophonics of mother")
+        _, err = self.run_verify(None)
+        self.assertIn("1 of 4 words are in no list", err)
+
+    def test_verify_does_not_also_build_a_phrase(self):
+        for conflicting in (["--words", "8"], ["--shape", "camels"]):
+            self.feed("crafty quiet camels")
+            with self.assertRaises(SystemExit):
+                self.run_verify(None, *conflicting)
+
+    def test_an_empty_phrase_is_an_error_not_a_zero(self):
+        self.feed("")
+        with self.assertRaises(SystemExit):
+            self.run_verify(None)

@@ -10,6 +10,7 @@ import dice
 import entropy
 import functions
 import grammar
+import verify
 
 SECRET_ENV = "PASSPHRASE_SECRET"
 DEFAULT_TARGET_BITS = 77.5
@@ -52,6 +53,10 @@ def parse_args(argv=None):
                         help="append a random uppercase letter, digit and symbol, for a system "
                         f"whose composition policy rejects a phrase of words; worth "
                         f"{affix.bits():.2f} bits")
+    parser.add_argument("--verify", action="store_true",
+                        help="price a phrase read from stdin instead of generating one; "
+                        "what it reports is a ceiling, which is grounds to reject a "
+                        "phrase and never grounds to accept one")
     parser.add_argument("--quiet", action="store_true", help="print the phrase only")
     return parser.parse_args(argv)
 
@@ -63,6 +68,60 @@ def read_secret():
     if not sys.stdin.isatty():
         raise SystemExit(f"derived mode needs a secret in ${SECRET_ENV} or an interactive prompt")
     return getpass("master secret: ")
+
+
+def read_phrase(source=None):
+    """The phrase to price, off stdin.
+
+    Never an argument. A passphrase passed on the command line is written to a shell
+    history and shown to anyone reading the process table, and a phrase somebody is
+    weighing up is a passphrase whether or not they have adopted it yet. Typing it is
+    silent for the same reason the master secret is, and nothing is lost by that: the
+    report reads every word back, so a typo shows up as a word in no list.
+    """
+    source = source or sys.stdin
+    if source.isatty():
+        return getpass("phrase: ")
+    return source.readline()
+
+
+# The framing this mode lives or dies by. A bits figure attached to a phrase somebody
+# chose reads as a verdict, and the arithmetic behind it does not support one.
+CEILING = (
+    "This is a ceiling, not a measurement. Every word is priced as though it had been",
+    "drawn uniformly from the list it was found in, and a phrase you thought of was",
+    "not: it comes from a distribution an attacker can model and this tool cannot, by",
+    "a margin nothing here bounds. Under your target the figure proves the phrase too",
+    "weak. Over your target it proves nothing at all.",
+)
+UNREAD = "in no list"
+
+
+def verify_phrase(phrase, args):
+    """Report what a phrase would have been worth had this tool drawn it."""
+    report = verify.read(phrase, mixed_case=not args.lowercase)
+    if not report.words:
+        raise SystemExit("no phrase on stdin to verify")
+    if not args.quiet:
+        word_column = max(len(word.word) for word in report.words)
+        reading_column = max(len(word.reading or UNREAD) for word in report.words)
+        for word in report.words:
+            print(f"{word.word:<{word_column}}  {word.reading or UNREAD:<{reading_column}}"
+                  f"{word.bits:>7.1f}")
+        print("")
+    span = entropy.describe(entropy.guesses_at(report.bits, GUESS_RATE))
+    print(f"at most {report.bits:.1f} bits ({entropy.strength(report.bits)}); "
+          f"{span} at 1e12 guesses/sec")
+    if not args.lowercase:
+        folded = verify.read(phrase, mixed_case=False)
+        print(f"at most {folded.bits:.1f} bits ({entropy.strength(folded.bits)}) "
+              f"if the receiving system normalizes text before comparing")
+    print("", file=sys.stderr)
+    if report.unread:
+        print(f"{report.unread} of {len(report.words)} words are in no list here and are "
+              f"counted as nothing, so even the ceiling is understated", file=sys.stderr)
+    for line in CEILING:
+        print(line, file=sys.stderr)
 
 
 def roll_choice(label, options, prompts, source):
@@ -142,6 +201,10 @@ def main(argv=None):
     pools = grammar.build_pools(mixed_case=not args.lowercase)
     if args.shapes:
         return list_shapes(pools)
+    if args.verify:
+        if args.shape or args.words:
+            raise SystemExit("--verify reads a phrase; it does not build one")
+        return verify_phrase(read_phrase(), args)
     if args.shape and args.words:
         raise SystemExit("--shape and --words both set the structure; pick one")
     key = functions.date_key(when, args.rotate) if args.mode == "derived" else None

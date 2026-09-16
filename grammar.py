@@ -98,10 +98,12 @@ PLURAL_SIBILANTS = ("s", "x", "z", "ch", "sh")
 COPULA_FORMS = {"be": ("is", "are")}
 FIRST_PERSON_COPULA = {"be": "am"}
 
-# The auxiliaries the constructions supply, none of them drawn. See verb_phrase.
+# The auxiliaries the constructions supply, none of them drawn, and the particle
+# they carry. See verb_phrase.
 PROGRESSIVE_AUXILIARY = "be"
 PERFECT_AUXILIARY = "have"
 DO_SUPPORT = "do"
+NEGATIVE = "not"
 
 THIRD_PERSON = ("he", "it", "she")
 # "i" and "you" take the same verb form as a plural subject, except for the copula.
@@ -819,7 +821,7 @@ def verb_phrase(slot, word, number, negative):
         auxiliary, main = inflect_finite(DO_SUPPORT, number), word
     else:
         auxiliary, main = "", (conjugate(word) if number == SINGULAR else word)
-    parts = (auxiliary, "not", main) if negative else (auxiliary, main)
+    parts = (auxiliary, NEGATIVE, main) if negative else (auxiliary, main)
     return " ".join(part for part in parts if part)
 
 
