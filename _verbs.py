@@ -110,6 +110,6 @@ verb = [
     "travel", "tread", "treat", "trek", "tremble", "trick", "trigger", "trip", "trot", "trumpet", "try", "tuck",
     "tug", "tune", "tunnel", "turn", "tweak", "twine", "twirl", "unbolt", "understand", "unravel", "use", "vacate",
     "value", "wade", "waken", "walk", "want", "ward", "waste", "watch", "water", "wean", "weave", "weep", "weigh",
-    "well", "went", "whirl", "whisper", "widen", "win", "wince", "wish", "withdraw", "wither", "wonder", "work",
+    "well", "whine", "whirl", "whisper", "widen", "win", "wince", "wish", "withdraw", "wither", "wonder", "work",
     "worsen", "wreathe", "write"
 ]

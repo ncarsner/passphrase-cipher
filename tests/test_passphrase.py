@@ -389,6 +389,88 @@ class Conjugation(unittest.TestCase):
             self.assertTrue(form.startswith(stem), f"{base} -> {form}")
 
 
+class BaseForms(unittest.TestCase):
+    """The verb list holds base forms, and a past tense in it renders as nonsense.
+
+    Everything that draws a verb inflects it as one, so "went" gave "wents", "wented"
+    and "wenting". The guard is a denylist because there is no rule: an inflected form
+    is an ordinary English word and only a dictionary knows it is not also a base verb.
+
+    Most of it is read off `IRREGULAR_PARTICIPLES` rather than written out. What is
+    left is the strong verbs, whose past tense is a third form distinct from both.
+    """
+
+    # The past tenses that are a third form, distinct from both the base and the
+    # participle: go, went, gone. Written out because nothing in the repository holds
+    # them; the rest of the denylist is read off the participle table.
+    PAST_TENSE = ("arose", "ate", "became", "began", "bit", "blew", "bore", "broke",
+                  "came", "chose", "did", "drank", "drew", "drove", "flew", "forgave",
+                  "forgot", "froze", "gave", "got", "grew", "hid", "knew", "lay",
+                  "outgrew", "proved", "ran", "rode", "sang", "saw", "shook", "showed",
+                  "shrank", "sowed", "spoke", "swam", "swelled", "threw", "took",
+                  "tore", "trod", "went", "withdrew", "wove", "wrote")
+
+    # Forms that are somebody else's past tense and are also base verbs in their own
+    # right: bore a hole, found a company, lay it down, saw a plank. Four, and each has
+    # to be read to be known -- which is why the denylist cannot be computed.
+    #
+    # The verbs that never change are not here and need no entry. A participle equal to
+    # its own base says nothing about anything, so the denylist skips those outright and
+    # "cut", "put" and the rest are never in question.
+    ALSO_BASE = ("bore", "found", "lay", "saw")
+
+    def inflected(self):
+        participles = {participle
+                       for base, participle in grammar.IRREGULAR_PARTICIPLES.items()
+                       if participle != base}
+        return participles | set(self.PAST_TENSE)
+
+    def test_no_verb_in_the_list_is_an_inflected_form(self):
+        denied = self.inflected() - set(self.ALSO_BASE)
+        listed = set(grammar.build_pools(mixed_case=False)["verb"])
+        self.assertEqual(sorted(denied & listed), [])
+
+    def test_no_past_tense_repeats_a_participle(self):
+        """What is written out is only what cannot be derived.
+
+        A form the participle table already holds is carrying nothing here, and it
+        would hide how much of the denylist that table is really doing.
+        """
+        self.assertEqual(sorted(set(self.PAST_TENSE) & set(grammar.IRREGULAR_PARTICIPLES.values())),
+                         [])
+
+    def test_every_exception_is_an_inflected_form_that_is_also_a_base_verb(self):
+        """An exception that is not needed is an exception that hides a defect."""
+        listed = set(grammar.build_pools(mixed_case=False)["verb"])
+        for word in self.ALSO_BASE:
+            self.assertIn(word, self.inflected(), word)
+            self.assertIn(word, listed, word)
+
+    def test_the_form_this_guard_was_written_for_is_still_on_it(self):
+        """A regression pin, and only that.
+
+        Nothing derives the denylist, so an entry removed from it goes unnoticed until
+        the word it denied comes back. This holds the one that already happened: "went"
+        sat in the verb list rendering the forms below, and both of those readings are
+        what the list promises never to produce.
+        """
+        self.assertIn("went", self.inflected())
+        self.assertNotIn("went", grammar.build_pools(mixed_case=False)["verb"])
+        self.assertEqual(grammar.conjugate("went"), "wents")
+        self.assertEqual(grammar.past_participle("went"), "wented")
+
+    def test_a_verb_that_is_its_own_participle_is_never_in_question(self):
+        """"cut" is the participle of "cut", which is not evidence of anything."""
+        unchanging = sorted(base for base, participle
+                            in grammar.IRREGULAR_PARTICIPLES.items() if base == participle)
+        listed = set(grammar.build_pools(mixed_case=False)["verb"])
+        self.assertGreater(len(unchanging), 10)
+        for base in unchanging:
+            self.assertNotIn(base, self.inflected(), base)
+            if base in listed:
+                self.assertEqual(grammar.past_participle(base), base, base)
+
+
 class Participles(unittest.TestCase):
     """A participle is a spelling of a verb already drawn: no draw, no bits, no chunk."""
 

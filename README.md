@@ -1183,6 +1183,17 @@ third-person form — the spelling rules cover the list and only *have* is irreg
 and must not be phrasal, because the renderer would inflect the wrong half of *give
 up*.
 
+Being a lemma is the rule that had to be enforced rather than asserted. *went* sat in
+the list until the participles landed and it started rendering *wented*; before that
+it had been quietly producing *wents*. The guard is a denylist of inflected forms,
+because there is no rule to apply — a past tense is an ordinary English word, and only
+a dictionary knows it is not also a base verb. Most of it is read off the participle
+table the renderer already carries; what is written out is the strong verbs, whose
+past tense is a third form distinct from both, and four exceptions that are somebody
+else's past tense and base verbs in their own right: *bore a hole*, *found a company*,
+*lay it down*, *saw a plank*. A verb that is its own participle — *cut*, *put*, *read*
+— is never in question, so it needs no exception.
+
 **Adjectives** exclude `-ingly` words, which are always adverbs and never anything
 else. **Adverbs** exclude adjectives and nouns. The lists were screened against each
 other when they were padded: eight adjectives and a noun came out of the adverb list,
@@ -1310,6 +1321,8 @@ Most of the rules above are tests rather than good intentions:
 | no `-ingly` adverb in the adjective list | `WordLists.test_no_adjective_is_adverb_only` |
 | every verb has a distinct third-person form | `Conjugation.test_every_verb_conjugates_to_a_distinct_form` |
 | no phrasal verb in the list | `Conjugation.test_no_verb_in_the_list_is_phrasal` |
+| every verb is a base form, not a past tense | `BaseForms.test_no_verb_in_the_list_is_an_inflected_form` |
+| the denylist carries no exception it does not need | `BaseForms.test_every_exception_is_an_inflected_form_that_is_also_a_base_verb` |
 | mass nouns stay bare and singular | `NewSlots.test_mass_and_weekday_stay_bare_and_singular` |
 | the sizes quoted above | `DocumentedFigures.test_the_readme_quotes_the_list_sizes` |
 | every list reaches the audit tool | `WordLists.test_the_audit_covers_every_list` |
@@ -1340,7 +1353,6 @@ Recorded as issues rather than left in the margins:
 
 | | |
 |---|---|
-| [#37](https://github.com/ncarsner/passphrase-cipher/issues/37) | `went` is in the verb list and is not a base form |
 | [#18](https://github.com/ncarsner/passphrase-cipher/issues/18) | Mixed case at 50/50 is visual noise, not distinctiveness |
 
 Three baselines cannot be reproduced at all, and not for want of grammar. `hope`
