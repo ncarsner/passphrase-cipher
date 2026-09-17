@@ -36,6 +36,8 @@ A clean commit message is not enough — the identity fields are part of the rec
 
 Permitted when explicitly requested, or proposed by the agent and confirmed by the owner. Applies to `git add`, `git commit`, `git push`, tags, branches, PRs, PR reviews and comments, and GitHub issues.
 
+Version control body content should be in the style of an engineering document, not a conversation summary. Audience is future maintainers.
+
 Not permitted unprompted. Propose, wait for confirmation, then act.
 
 ### Code and comments
