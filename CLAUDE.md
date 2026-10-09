@@ -49,6 +49,14 @@ Commit messages, PR titles and bodies, issues, and issue and review comments are
 - No content addressed to a reader in the conversation. If it only makes sense to someone who saw the session, it does not belong in the record.
 - Reference code, commits, and issues by path, hash, and number so the text stands on its own.
 
+### Issue and PR references
+
+Issues and pull requests share one number sequence, and this repository's are close together, so a bare `#N` does not say which it is. Name the kind with the number: "issue #35", "PR #43". This applies to commit messages, PR bodies, issues, comments, code comments, and the README.
+
+The one exception is a closing keyword, which GitHub only recognizes in its bare form: `Closes #42`. Name the kind in the same sentence instead, e.g. `Closes #42 (issue: declare the supported Python floor).`
+
+Before writing a reference, check which kind the number is (`gh api repos/{owner}/{repo}/issues/N` reports a `pull_request` field only for PRs).
+
 ### American English
 
 Code, comments, docstrings, the README, word-list entries, and every version-control artifact — commit messages, PR titles and bodies, issues, and comments — use American spelling. Where British and American spelling differ, write the American form:

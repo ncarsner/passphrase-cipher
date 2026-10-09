@@ -544,7 +544,7 @@ in no list says so as well, because there the ceiling is understated too.
 
 ### What it does not read
 
-Contractions, which is [#35](https://github.com/ncarsner/passphrase-cipher/issues/35)
+Contractions, which is [issue #35](https://github.com/ncarsner/passphrase-cipher/issues/35)
 — `don't` is one word to the reader and two draws to the grammar, and nothing here
 expands it yet. An affix appended by `--affix`, which reads as one word in no list
 and so gives up the 12.48 bits it is worth. And any word outside the thirteen lists,
@@ -1353,10 +1353,10 @@ Recorded as issues rather than left in the margins:
 
 | | |
 |---|---|
-| [#18](https://github.com/ncarsner/passphrase-cipher/issues/18) | Mixed case at 50/50 is visual noise, not distinctiveness |
-| [#33](https://github.com/ncarsner/passphrase-cipher/issues/33) | Review the weekday list, and price adding other formal day names |
-| [#35](https://github.com/ncarsner/passphrase-cipher/issues/35) | Accept apostrophes in a typed phrase |
-| [#40](https://github.com/ncarsner/passphrase-cipher/issues/40) | Review how the entropy calculus is documented, including surprise |
+| [issue #18](https://github.com/ncarsner/passphrase-cipher/issues/18) | Mixed case at 50/50 is visual noise, not distinctiveness |
+| [issue #33](https://github.com/ncarsner/passphrase-cipher/issues/33) | Review the weekday list, and price adding other formal day names |
+| [issue #35](https://github.com/ncarsner/passphrase-cipher/issues/35) | Accept apostrophes in a typed phrase |
+| [issue #40](https://github.com/ncarsner/passphrase-cipher/issues/40) | Review how the entropy calculus is documented, including surprise |
 
 Three baselines cannot be reproduced at all, and not for want of grammar. `hope`
 turns on a part-of-speech pun, `camels` on alliteration, `aunt` on narrative. All
