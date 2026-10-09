@@ -5,3 +5,6 @@ description = "Developing passphrases oriented around natural language usage, me
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = []
+
+[dependency-groups]
+dev = ["codespell==2.4.1"]

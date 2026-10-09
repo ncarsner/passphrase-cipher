@@ -89,7 +89,7 @@ adjective = [
     "needless", "needy", "negative", "neglected", "negligent", "nervous", "new", "nice", "nickel-plated", "nifty",
     "nimble", "nocturnal", "noisy", "nomadic", "nondescript", "nonstop", "normal", "norse", "nostalgic", "nosy",
     "noteworthy", "nourishing", "noxious", "null", "numb", "oaken", "obedient", "obese", "oblivious", "obnoxious",
-    "obscene", "obscure", "observant", "obsolete", "obstinate", "occasional", "oceanic", "ochre", "odd", "offbeat",
+    "obscene", "obscure", "observant", "obsolete", "obstinate", "occasional", "oceanic", "ocher", "odd", "offbeat",
     "old", "old-fashioned", "ominous", "onset", "opaline", "open", "opposite", "optimal", "orange", "orderly",
     "ordinary", "organic", "original", "ornate", "ornery", "ossified", "outdoorsy", "overt", "overwrought", "paced",
     "painful", "pale", "paltry", "panicky", "parsimonious", "past", "paved", "perfect", "petite", "petty", "phobic",
