@@ -1354,6 +1354,9 @@ Recorded as issues rather than left in the margins:
 | | |
 |---|---|
 | [#18](https://github.com/ncarsner/passphrase-cipher/issues/18) | Mixed case at 50/50 is visual noise, not distinctiveness |
+| [#33](https://github.com/ncarsner/passphrase-cipher/issues/33) | Review the weekday list, and price adding other formal day names |
+| [#35](https://github.com/ncarsner/passphrase-cipher/issues/35) | Accept apostrophes in a typed phrase |
+| [#40](https://github.com/ncarsner/passphrase-cipher/issues/40) | Review how the entropy calculus is documented, including surprise |
 
 Three baselines cannot be reproduced at all, and not for want of grammar. `hope`
 turns on a part-of-speech pun, `camels` on alliteration, `aunt` on narrative. All
@@ -1363,8 +1366,19 @@ generator borrows their skeletons, not their wit.
 ## Tests
 
 ```
-python -m unittest discover -s tests
+uv run python -m unittest discover -s tests
 ```
 
-The suite runs on push and on every pull request against Python 3.9, 3.11 and
-3.13. There is nothing to install.
+The generator is standard library only; `uv` is the project manager, and the one
+locked dependency, `codespell`, is a development tool. `pyproject.toml` declares
+Python 3.11 as the floor and `.python-version` pins development to 3.14. The suite
+runs on push and on every pull request against Python 3.11 through 3.14, with the
+lockfile checked against `pyproject.toml` and every tracked file but `CLAUDE.md`,
+whose spelling table names the British forms, checked for American spelling.
+
+A second workflow holds the version-control record to the conventions in
+`CLAUDE.md`: commit messages, pull request titles and bodies, and the owner's issues
+and comments carry no tool or agent attribution and no British spelling, every
+commit is authored by the owner, and pull request, issue and comment bodies are
+written one paragraph per line. `tools/check_record.py` is the check; whether a body
+reads as an engineering document is left to review.

@@ -1,0 +1,81 @@
+name: record
+
+# Checks the version-control record against CLAUDE.md: no attribution to a tool or an
+# agent, the owner as sole author, American spelling, and pull request, issue and
+# comment bodies written one paragraph per line. Whether a body reads as an
+# engineering document is left to review.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+  issues:
+    types: [opened, edited]
+  issue_comment:
+    types: [created, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    # Only the owner's own record is held to the owner's conventions.
+    if: github.event_name == 'push' || github.event.sender.login == github.repository_owner
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+
+      # Event text reaches the shell through the environment, never through
+      # expression interpolation, so a title cannot inject a command.
+      - name: Collect the record
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          COMMENT_BODY: ${{ github.event.comment.body }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.after }}
+        run: |
+          mkdir -p record/body
+          range=""
+          case "$EVENT" in
+            pull_request)
+              printf '%s\n\n%s\n' "$PR_TITLE" "$PR_BODY" > record/body/pull_request.txt
+              range="$BASE_SHA..$HEAD_SHA" ;;
+            issues)
+              printf '%s\n\n%s\n' "$ISSUE_TITLE" "$ISSUE_BODY" > record/body/issue.txt ;;
+            issue_comment)
+              printf '%s\n' "$COMMENT_BODY" > record/body/comment.txt ;;
+            push)
+              if [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
+                range="$AFTER"
+              else
+                range="$BEFORE..$AFTER"
+              fi ;;
+          esac
+          if [ -n "$range" ]; then
+            git log --no-merges --format='%B%n' "$range" > record/commits.txt
+            git log --no-merges --format='%an <%ae>' "$range" > authors.txt
+          fi
+
+      - name: Attribution and authorship
+        env:
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          args=()
+          [ -n "$BRANCH" ] && args+=(--branch "$BRANCH")
+          [ -f authors.txt ] && args+=(--authors authors.txt)
+          shopt -s nullglob
+          for body in record/body/*.txt; do args+=(--body "$body"); done
+          uv run --locked python tools/check_record.py "${args[@]}" record/*.txt
+
+      - name: American spelling
+        run: uv run --locked codespell --builtin en-GB_to_en-US record/
