@@ -780,6 +780,13 @@ def pluralize(noun_word):
     return noun_word + "s"
 
 
+def pronoun_number(word):
+    """The number a pronoun gives its verb, read off the stored lowercase form."""
+    if word == FIRST_PERSON_PRONOUN:
+        return FIRST
+    return SINGULAR if word in THIRD_PERSON else PLURAL
+
+
 def inflect_finite(lemma, number):
     """The finite form of a lemma for its subject.
 
@@ -861,8 +868,7 @@ def render(structure, words):
             number = SINGULAR
         elif slot == "pronoun":
             # Agreement reads the stored form; the capital is applied after it.
-            subject = SINGULAR if word in THIRD_PERSON else (
-                FIRST if word == FIRST_PERSON_PRONOUN else PLURAL)
+            subject = pronoun_number(word)
             word = ALWAYS_CAPITAL.get(word, word)
         elif slot in VERBAL:
             word = verb_phrase(slot, word, subject, negative)

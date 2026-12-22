@@ -2376,8 +2376,8 @@ class DocumentedFigures(unittest.TestCase):
                       f"if the receiving system", self.readme)
 
     def test_the_readme_quotes_only_words_that_are_really_in_no_list(self):
-        """The three it names as unread, and the count it gives the answer baseline."""
-        for word in ("marshmallows", "adulthood", "don't"):
+        """The words it names as unread, and the count it gives the answer baseline."""
+        for word in ("marshmallows", "adulthood", "we'll", "she'd", "can't"):
             self.assertIn(f"`{word}`", self.readme)
             self.assertEqual(verify.read(word).unread, 1, word)
         baseline = grammar.BASELINES["answer"]
@@ -3025,6 +3025,105 @@ class Verification(unittest.TestCase):
         report = verify.read("   ")
         self.assertEqual(report.words, ())
         self.assertEqual(report.bits, 0.0)
+
+
+class Apostrophes(unittest.TestCase):
+    """The mark nothing here emits and people type anyway. See verify.split_apostrophe."""
+
+    def words_of(self, phrase, **options):
+        return [word.word for word in verify.read(phrase, **options).words]
+
+    def assertReadsAs(self, typed, canonical):
+        for mixed_case in (True, False):
+            self.assertEqual(verify.read(typed, mixed_case=mixed_case),
+                             verify.read(canonical, mixed_case=mixed_case), typed)
+
+    def test_the_table_holds_every_pair_the_grammar_can_contract(self):
+        expected = {
+            "i'm": "i am", "i've": "i have", "he's": "he is", "she's": "she is",
+            "it's": "it is", "we're": "we are", "we've": "we have",
+            "they're": "they are", "they've": "they have", "you're": "you are",
+            "you've": "you have", "amn't": "am not", "isn't": "is not",
+            "aren't": "are not", "hasn't": "has not", "haven't": "have not",
+            "doesn't": "does not", "don't": "do not",
+        }
+        self.assertEqual({typed: " ".join(pair)
+                          for typed, pair in verify.contractions().items()}, expected)
+
+    def test_a_contraction_reads_as_the_words_it_stands_for(self):
+        for typed, pair in verify.contractions().items():
+            canonical = " ".join(pair)
+            self.assertReadsAs(typed, canonical)
+            self.assertReadsAs(f"because {typed} quiet", f"because {canonical} quiet")
+            self.assertReadsAs(grammar.upper_first(typed), grammar.upper_first(canonical))
+
+    def test_its_and_it_is_stay_different_words(self):
+        """The collision that rules out deleting the mark: both spellings are entries."""
+        self.assertEqual(self.words_of("it's"), ["it", "is"])
+        self.assertEqual(self.words_of("its"), ["its"])
+        self.assertNotEqual(verify.read("it's").bits, verify.read("its").bits)
+
+    def test_a_contraction_outside_the_table_is_not_stripped_into_a_word(self):
+        for typed, stripped in (("we'll", "well"), ("she'd", "shed"), ("I'll", "Ill")):
+            self.assertEqual(verify.read(f"the {stripped}").unread, 0, stripped)
+            report = verify.read(f"the {typed}")
+            self.assertEqual(report.unread, 1, typed)
+            self.assertEqual(report.words[-1].word, typed)
+
+    def test_a_possessive_reads_as_the_word_without_its_mark(self):
+        self.assertReadsAs("the great mountain's fade", "the great mountains fade")
+        self.assertReadsAs("the camels' garden", "the camels garden")
+        self.assertReadsAs("'the watchful eye'", "the watchful eye")
+
+    def test_an_s_that_spells_no_entry_is_the_auxiliary(self):
+        """No list holds a plural of a name, so "'s" after one can only be "is"."""
+        name = next(name for name, _ in grammar.build_pools()["proper"]
+                    if len(name.split()) > 1)
+        self.assertReadsAs(f"because {name}'s fading", f"because {name} is fading")
+
+    def test_the_cheaper_reading_of_an_s_wins(self):
+        """"snow" is a mass noun of 432 and "snows" a verb of 2592. Reading the dearer
+        one would price "the snow's fading" above what the generator drew it for."""
+        self.assertLess(verify.read("the snow is").bits, verify.read("the snows").bits)
+        self.assertReadsAs("the snow's fading", "the snow is fading")
+
+    def test_contracting_a_generated_phrase_does_not_change_its_price(self):
+        """The ceiling holds through a contraction, over every shape that can take one."""
+        pools = grammar.build_pools()
+        pairs = {" ".join(pair): typed for typed, pair in verify.contractions().items()}
+        pattern = re.compile(r"\b(" + "|".join(pairs) + r")\b", re.IGNORECASE)
+        contracted = 0
+        structures = list(grammar.candidate_structures()) + [
+            (subject, slot + polarity) for subject in ("pronoun", "mass", "bare_plural")
+            for slot in ("copula", "perfect", "progressive", "verb")
+            for polarity in ("", grammar.NEGATION)
+            if polarity == "" or slot in grammar.NEGATIVE_WORDS]
+        for structure in structures:
+            for seed in range(6):
+                stream = derive.KeyStream(f"{structure}-{seed}", "apostrophes")
+                phrase = grammar.render(structure, grammar.compose(structure, pools, stream))
+                typed = pattern.sub(
+                    lambda match: match.group()[0] + pairs[match.group().lower()][1:], phrase)
+                typed = re.sub(r"(\w) (?:is|has)\b", r"\1's", typed)
+                contracted += typed != phrase
+                self.assertAlmostEqual(verify.read(typed).bits,
+                                       verify.read(phrase).bits, msg=typed)
+                self.assertEqual(verify.read(typed).unread, 0, typed)
+        self.assertGreater(contracted, 0)
+
+    def test_a_curly_apostrophe_is_the_same_mark(self):
+        for typed in ("don't", "the mountain's", "the camels'", "we'll"):
+            self.assertReadsAs(typed.replace("'", "\u2019"), typed)
+
+    def test_accepting_the_mark_does_not_fold_case(self):
+        """Case is worth a bit and is --lowercase's to give up, not the apostrophe's."""
+        self.assertEqual(self.words_of("the Mountain's fade")[1], "Mountains")
+        self.assertEqual(self.words_of("Don't fade")[0], "Do")
+
+    def test_no_affix_can_carry_an_apostrophe(self):
+        for _, characters in affix.ALPHABETS:
+            self.assertNotIn(verify.APOSTROPHE, characters)
+            self.assertNotIn(verify.CURLY_APOSTROPHE, characters)
 
 
 class VerifyCli(unittest.TestCase):
