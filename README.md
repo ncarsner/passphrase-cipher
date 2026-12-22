@@ -495,6 +495,30 @@ sentence rather than to the word — the same rule the generator applies when it
 a cased slot in first position. For the same reason the capital is not required: a
 phrase typed without it reads exactly as the one typed with it.
 
+### Apostrophes
+
+Nothing the generator emits carries an apostrophe, and people type them anyway. The
+mark is accepted, straight or curly, and is worth nothing. How it is read depends on
+where it falls:
+
+| typed | read as | why |
+|---|---|---|
+| `don't`, `we're`, `it's` | `do not`, `we are`, `it is` | a contraction of two words the grammar writes |
+| `mountain's` | `mountains` | a mark dropped into a word |
+| `snow's` | `snow is` | cheaper than `snows`, and the cheapest reading wins |
+| `camels'` | `camels` | a mark on the end of a word |
+| `we'll`, `she'd`, `can't` | a word in no list | the grammar has no `will`, `would` or `can` |
+
+Deleting the mark and looking up what is left would be simpler and wrong. `it's`
+becomes `its`, `we'll` becomes `well` and `she'd` becomes `shed`: each is a real entry,
+so the report would price a word nobody typed. A contraction is expanded from a table
+built out of the grammar's own pronouns and auxiliaries, and one the table does not
+hold keeps its apostrophe and matches nothing.
+
+A contraction is counted as the words it expands to, so the report can hold more rows
+than the phrase has words. An `'s` that contracts `has` is reported as `is`; the
+grammar supplies both, so neither is worth anything.
+
 ### What the baselines are worth
 
 The ten baselines are phrases real people found memorable, which makes them the right
@@ -510,14 +534,13 @@ drawn from it carries once grown to the recall budget:
 | hope | 56.3 | 101.5 | 0 |
 | vessels | 53.3 | 96.7 | 0 |
 | signal | 50.0 | 144.8 | 1 |
-| smoky | 45.1 | 94.3 | 3 |
+| smoky | 45.1 | 94.3 | 2 |
 | answer | 27.8 | 44.2 | 0 |
 | cayman | 20.1 | 85.4 | 2 |
 
 Every phrase is worth less than its own skeleton, and most are worth much less. Some
-of the gap is vocabulary — `marshmallows` and `adulthood` are in no list here, and
-`don't` is a contraction nothing reads yet — but most of it is that a person writing
-a sentence spends words on connective tissue and on repetition where the generator
+of the gap is vocabulary — `marshmallows` and `adulthood` are in no list here — but
+most of it is that a person writing a sentence spends words on connective tissue and on repetition where the generator
 spends them on draws. `answer` says three distinct words in nine; `signal` reaches
 fifty bits where its shape reaches a hundred and forty-four.
 
@@ -544,10 +567,9 @@ in no list says so as well, because there the ceiling is understated too.
 
 ### What it does not read
 
-Contractions, which is [issue #35](https://github.com/ncarsner/passphrase-cipher/issues/35)
-— `don't` is one word to the reader and two draws to the grammar, and nothing here
-expands it yet. An affix appended by `--affix`, which reads as one word in no list
-and so gives up the 12.48 bits it is worth. And any word outside the thirteen lists,
+Contractions of words the grammar never writes, such as `we'll` and `can't`. An affix
+appended by `--affix`, which reads as one word in no list and so gives up the 12.48
+bits it is worth. And any word outside the thirteen lists,
 which is most of English: this measures a phrase against this vocabulary, and a
 phrase built from another one is not weak merely because these lists have never heard
 of it.
@@ -1329,6 +1351,8 @@ Most of the rules above are tests rather than good intentions:
 | American spelling, in the lists and in the prose | `AmericanSpelling.test_the_word_lists_are_american_too`, `test_no_british_spelling_survives_in_prose` |
 | every phrase the generator builds reads back whole | `Verification.test_every_phrase_the_generator_builds_reads_back_whole` |
 | no phrase is priced above what it was drawn for | `Verification.test_no_phrase_is_priced_above_what_it_was_drawn_for` |
+| an apostrophe never turns one word into another | `Apostrophes.test_a_contraction_outside_the_table_is_not_stripped_into_a_word` |
+| a contracted phrase is priced as the phrase written out | `Apostrophes.test_contracting_a_generated_phrase_does_not_change_its_price` |
 | the ceiling is never printed without its caveat | `VerifyCli.test_the_figure_is_never_printed_without_its_ceiling` |
 
 Spelling is American throughout — the word lists, the README, the code and its
@@ -1355,7 +1379,6 @@ Recorded as issues rather than left in the margins:
 |---|---|
 | [issue #18](https://github.com/ncarsner/passphrase-cipher/issues/18) | Mixed case at 50/50 is visual noise, not distinctiveness |
 | [issue #33](https://github.com/ncarsner/passphrase-cipher/issues/33) | Review the weekday list, and price adding other formal day names |
-| [issue #35](https://github.com/ncarsner/passphrase-cipher/issues/35) | Accept apostrophes in a typed phrase |
 | [issue #40](https://github.com/ncarsner/passphrase-cipher/issues/40) | Review how the entropy calculus is documented, including surprise |
 
 Three baselines cannot be reproduced at all, and not for want of grammar. `hope`

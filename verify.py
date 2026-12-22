@@ -52,10 +52,27 @@ FREE = 1
 # direction this must never round in.
 ECHO = "echo"
 
+# The apostrophe, and the curly one a phone or a word processor puts in its place.
+APOSTROPHE = "'"
+CURLY_APOSTROPHE = "\u2019"
+
 # Punctuation the generator never emits, stripped from the ends of a word so that a
-# phrase typed with a full stop is not read as one unknown word. Apostrophes and
-# hyphens are left alone: they occur inside entries the lists actually hold.
-PUNCTUATION = ".,;:!?\"()[]"
+# phrase typed with a full stop is not read as one unknown word. Hyphens are left
+# alone: they occur inside entries the lists actually hold. An apostrophe never does,
+# but only one at the end of a word can be dropped on sight -- a plural possessive,
+# or a quotation mark. One inside a word is `split_apostrophe`'s to settle.
+PUNCTUATION = ".,;:!?\"()[]" + APOSTROPHE
+
+# What a contraction leaves of each auxiliary, and of the negative.
+CLITICS = {"am": "'m", "are": "'re", "is": "'s", "has": "'s", "have": "'ve"}
+NEGATIVE_CLITIC = "n't"
+
+# An "'s" after anything but a pronoun, carried as a token of its own because it has
+# two readings and the cheaper has to win. It is a mark dropped into a word ("the
+# mountain's" for "the mountains") or it is a contracted auxiliary ("the snow's
+# fading"). "is" stands for "has" as well: both are supplied, so both are free.
+AMBIGUOUS_S = "'s"
+CONTRACTED_S = "is"
 
 Reading = namedtuple("Reading", "word reading bits entry")
 Report = namedtuple("Report", "words bits unread")
@@ -149,14 +166,64 @@ def tables(mixed_case=True):
     return _index(pools, fold=fold), _index(pools, initial=True, fold=fold), span
 
 
+@lru_cache(maxsize=None)
+def contractions():
+    """Every contraction of a word pair the grammar can write, mapped to the pair.
+
+    Built from `grammar` for the reason `forms` is: agreement is settled there, so
+    "we're" expands and "it're" does not. A contraction the grammar has no expansion
+    for -- "we'll", "she'd", "can't" -- is absent, and is read as a word in no list.
+    """
+    table = {}
+    for pronoun in grammar.pronoun:
+        number = grammar.pronoun_number(pronoun)
+        for auxiliary in (grammar.PROGRESSIVE_AUXILIARY, grammar.PERFECT_AUXILIARY):
+            finite = grammar.inflect_finite(auxiliary, number)
+            table.setdefault(pronoun + CLITICS[finite], (pronoun, finite))
+    for auxiliary in supplied_forms() - {grammar.NEGATIVE}:
+        table[auxiliary + NEGATIVE_CLITIC] = (auxiliary, grammar.NEGATIVE)
+    return table
+
+
+def split_apostrophe(word):
+    """The words a typed word stands for, once any apostrophe in it is accounted for.
+
+    Never by deleting the mark and looking up what is left. That turns "we'll" into
+    "well" and "she'd" into "shed", which are real entries and the wrong words, so
+    anything not recognized here keeps its apostrophe and matches nothing. The first
+    word keeps the case it was typed in, because case is worth a bit.
+    """
+    expansion = contractions().get(word.lower())
+    if expansion:
+        first, second = expansion
+        return word[:len(first)], second
+    if word.endswith(AMBIGUOUS_S):
+        return word[:-len(AMBIGUOUS_S)], AMBIGUOUS_S
+    return (word,)
+
+
 def tokenize(phrase, fold=False):
-    """The words of a phrase, trimmed of punctuation and optionally folded to one case."""
+    """The words of a phrase, trimmed of punctuation and optionally folded to one case.
+
+    Contractions come back expanded, so this can return more words than were typed.
+    """
     words = []
-    for raw in phrase.split():
+    for raw in phrase.replace(CURLY_APOSTROPHE, APOSTROPHE).split():
         word = raw.strip(PUNCTUATION)
         if word:
-            words.append(word.lower() if fold else word)
+            words.extend(split_apostrophe(word.lower() if fold else word))
     return tuple(words)
+
+
+def spell(tokens):
+    """A run of tokens as the lists would spell it.
+
+    An "'s" on its own is the auxiliary. After a word it is the letter, and the pair
+    is looked up as one word.
+    """
+    if tokens == (AMBIGUOUS_S,):
+        return CONTRACTED_S
+    return " ".join(tokens).replace(" " + AMBIGUOUS_S, "s")
 
 
 def echo(readings):
@@ -187,7 +254,9 @@ def read(phrase, mixed_case=True):
     nothing at all, so a reading that accounts for more of the phrase always wins
     over one that accounts for less, and only then does the smaller list win. Spans
     of up to several words are tried at each position because a compound proper noun
-    is one draw: "Abu Dhabi" is a name, not an adjective and a mystery.
+    is one draw: "Abu Dhabi" is a name, not an adjective and a mystery. The widest is
+    tried first, so that "mountain's" is reported as "mountains" where that costs the
+    same as "mountain is".
     """
     index, initial, span = tables(mixed_case)
     words = tokenize(phrase, fold=not mixed_case)
@@ -199,8 +268,8 @@ def read(phrase, mixed_case=True):
     for start in range(len(words) - 1, -1, -1):
         table = initial if start == 0 else index
         chosen = None
-        for width in range(1, min(span, len(words) - start) + 1):
-            form = " ".join(words[start:start + width])
+        for width in range(min(span, len(words) - start), 0, -1):
+            form = spell(words[start:start + width])
             for reading, (bits, entry) in table.get(form, {}).items():
                 unread, total, rest = best[start + width]
                 here = (unread, bits + total,
