@@ -1400,6 +1400,12 @@ class RotationThresholds(unittest.TestCase):
             days = entropy.outlasts(bits, 1e12) / (60 * 60 * 24)
             self.assertAlmostEqual(entropy.window_bits(days, 1e12), bits, places=6)
 
+    def test_the_average_search_is_half_the_window(self):
+        """The CLI prints the first and the README's window tables the second."""
+        for bits in (52.6, 67.9, 104.9):
+            self.assertAlmostEqual(entropy.outlasts(bits, 1e12)
+                                   / entropy.guesses_at(bits, 1e12), 2.0)
+
     def test_a_secret_holds_just_inside_its_own_window_and_not_outside(self):
         for bits in (52.6, 59.1, 67.9):
             days = entropy.outlasts(bits, 1e12) / (60 * 60 * 24)
@@ -2359,6 +2365,17 @@ class DocumentedFigures(unittest.TestCase):
             if previous is not None:
                 self.assertLessEqual(report.bits, previous, f"{name} is out of rank")
             previous = report.bits
+
+    def test_the_readme_counts_the_structures_that_pay_for_the_capital(self):
+        """The count under "The sentence capital", at the default target."""
+        eligible = grammar.eligible_structures(self.pools, main.DEFAULT_TARGET_BITS)
+        paying = [s for s in eligible if grammar.base_slot(s[0]) in grammar.CASED]
+        self.assertIn(f"{len(paying)} of its {len(eligible)} eligible structures pay the bit",
+                      " ".join(self.readme.split()))
+        lengths = [str(n) for n in range(grammar.MINIMUM, 31)
+                   if grammar.base_slot(grammar.structure_of_length(n)[0]) in grammar.CASED]
+        self.assertIn(f"only at {', '.join(lengths[:-1])} and {lengths[-1]}.",
+                      " ".join(self.readme.split()))
 
     def test_the_readme_quotes_the_worked_verification(self):
         """The example run under "Verifying a phrase you chose", line by line."""

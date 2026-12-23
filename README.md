@@ -189,6 +189,22 @@ no entropy and is not counted. It is used in one place only: as rotation input t
 key in derived mode, so that one memorized secret yields a different phrase each
 period. Random and dice mode do not consult it at all.
 
+What is counted is **surprise**: `-log2` of the probability of the draws behind a
+phrase, in bits. One word drawn uniformly from a list of N has probability `1/N`, so
+its surprise is `log2(N)`. Probabilities of independent draws multiply, so their
+surprises add, and a phrase is worth the sum of `log2(list size)` over its draws.
+The figure printed for a generated phrase is that sum, and it holds on two conditions:
+
+- **Each draw is uniform.** Every entry in a list is equally likely, which is what
+  rejection sampling is for; see [Rolling by hand](#rolling-by-hand).
+- **Each draw is independent.** The structure settles which lists are used, and after
+  that no word affects which entry another slot draws.
+
+**A slot with no choice to make is worth nothing.** It has one possible outcome, with
+probability 1 and a surprise of zero. That one rule covers everything in a phrase that
+comes free: an auxiliary the grammar supplies, a word that echoes an earlier one, the
+inflection of a word already drawn, and a capital that a rule put there.
+
 The sentence structure used to be derived from the date, which made it public too —
 an attacker knew which slots were in play and searched only those. It is now drawn
 like any other slot, from the same source as the words:
@@ -205,19 +221,18 @@ structure  article-noun-verb-preposition-article-adjective-noun-preposition-arti
 
 `--words N` fixes the shape, so there is no choice to draw and no bits to add.
 
-Every word is then drawn uniformly from its list by rejection sampling over
-`secrets` (random mode) or an HMAC-SHA256 stream keyed by the secret (derived mode).
-Entropy is the sum of `log2(list size)` across the slots. The candidate structures
-run from 44.2 to 144.8 bits, or 42.2 to 138.8 at the normalized floor, and `--words`
-builds one of any length on the same terms. Every slot keeps its full list, so a
-phrase of N words is worth what those N slots carry, less the one bit a phrase gives
-up when it opens on a content word rather than a determiner — the sentence capital
-hides a drawn one, so that slot draws a single case.
+Every word is then drawn uniformly from its list by rejection sampling over `secrets`
+(random mode) or an HMAC-SHA256 stream keyed by the secret (derived mode). The
+candidate structures run from 44.2 to 144.8 bits, or 42.2 to 138.8 at the normalized floor,
+and `--words` builds one of any length on the same terms. Every slot keeps its full
+list, so a phrase of N words is worth what those N slots carry. A content word in
+first position draws one case only, which is one bit less; see
+[The sentence capital](#the-sentence-capital).
 
 Nouns and verbs are stored in one form and inflected when rendered: `a` becomes `an`
 before a vowel, a noun takes its plural when its determiner is plural, and a verb
 agrees with the number of its subject. These are spelling rules applied to a word
-already chosen, not choices of their own, so they cost nothing.
+already chosen, not choices of their own, so they are worth nothing.
 
 Number comes from the determiner. The article list holds 26 words, but `an` is a
 spelling of `a` rather than a choice, so 25 are drawn. Each is tagged with the number
@@ -490,10 +505,10 @@ ceiling may not move in. An echo is matched on the entry rather than on the spel
 because the same entry can come back inflected differently: in `those zippers sound
 your zipper` the noun is drawn once and numbered twice.
 
-The first word is priced at half its list, because the capital there belongs to the
-sentence rather than to the word — the same rule the generator applies when it fills
-a cased slot in first position. For the same reason the capital is not required: a
-phrase typed without it reads exactly as the one typed with it.
+A content word in first position is priced at one case only, half its list, exactly
+as the generator draws it; see [The sentence capital](#the-sentence-capital). For the
+same reason the capital is not required: a phrase typed without it reads exactly as
+the one typed with it.
 
 ### Apostrophes
 
@@ -596,7 +611,10 @@ A composition rule — one upper, one lower, one digit, one symbol — **removes
 strings from the space rather than adding them, so it costs entropy rather than
 buying it: 1.13 bits at length 8, 0.29 at length 16. Small, but the sign is the point.
 The rule exists to stop people choosing `password`, and it does that by narrowing the
-space, not by widening it.
+space, not by widening it. These rows are the same quantity as every other figure
+here: each permitted password is equally likely, so its surprise is `log2` of how many
+are permitted. Only the counting differs. The characters are no longer independent, so
+the count is taken over whole passwords instead of multiplied up position by position.
 
 ### Where the phrases land
 
@@ -619,7 +637,13 @@ sixteen unrelated symbols.**
 A secret has exactly one non-arbitrary rotation window: the longest one it outlasts.
 Anything shorter leaves the attacker short of the space; anything longer is time the
 attacker never needed. At 10^12 guesses per second that window is `2**bits / rate`,
-and it is a property of the secret, not of the calendar:
+and it is a property of the secret, not of the calendar.
+
+That is the time to search the **whole** space, which is when an attacker is certain
+to have the secret. The CLI prints a different figure beside each phrase:
+`2**(bits - 1) / rate`, the time to search **half** of it, which is how long a search
+takes on average. The CLI's figure is therefore always half the window given here for
+the same number of bits.
 
 | length | bits | outlasts |
 |---|---|---|
@@ -757,9 +781,9 @@ openly: it draws one case only. A drawn capital there would be invisible — the
 cannot tell whether the dice chose it or the sentence did — and a bit nobody can
 observe is not a bit.
 
-In practice it costs nothing. Every structure `--words N` builds from three words up,
-and all thirteen date-picked structures, begin with a determiner, which is not a
-cased slot:
+Most structures never pay it. All thirteen plain structures begin with a determiner,
+which is not a cased slot, and up to 30 words `--words N` opens on a content word only
+at 2, 8, 11 and 15. These two open on a determiner:
 
 ```
 Their mysterious jetliner Spreads many jokes across her unkempt Units under no lapels
@@ -768,8 +792,14 @@ Each Better rattle Accents every Supper toward many portable series around their
 
 Of the shipped shapes, `signal`, `vessels`, `fiscal`, `petty` and `camels` lead with a
 content word and so pay the bit; `aunt`, `answer` and `hope` lead with a determiner or
-copula and do not. Tests assert both cases, and that `--words` and the date-picked
-structures always fall on the free side.
+copula and do not. A default run draws from those shapes too, so 4 of its 18 eligible
+structures pay the bit. The reported figure already has it taken off. Tests assert both
+cases, and that the plain structures always fall on the free side.
+
+Under `--lowercase` every list holds one case already, so there is nothing left for
+the first word to give up. The two figures the CLI prints therefore differ by one bit
+for each content word after the first position: `crafty quiet camels kick carbon
+quickly` is six content words, and folding its case costs five bits.
 
 `a` still becomes `an` by the following letter rather than its case, and the sentence
 capital is applied after that rule, so `An Apple` and `A moth` both render correctly.
@@ -1379,7 +1409,6 @@ Recorded as issues rather than left in the margins:
 |---|---|
 | [issue #18](https://github.com/ncarsner/passphrase-cipher/issues/18) | Mixed case at 50/50 is visual noise, not distinctiveness |
 | [issue #33](https://github.com/ncarsner/passphrase-cipher/issues/33) | Review the weekday list, and price adding other formal day names |
-| [issue #40](https://github.com/ncarsner/passphrase-cipher/issues/40) | Review how the entropy calculus is documented, including surprise |
 
 Three baselines cannot be reproduced at all, and not for want of grammar. `hope`
 turns on a part-of-speech pun, `camels` on alliteration, `aunt` on narrative. All
