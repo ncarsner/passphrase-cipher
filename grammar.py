@@ -536,8 +536,9 @@ def initial_pool(slot, pool):
     dice chose it. A cased slot in first position therefore draws one case only,
     and the bit is given up openly rather than reported and not delivered.
 
-    Every structure the CLI builds starts with a determiner, which is not a cased
-    slot, so in practice the sentence capital costs nothing.
+    The plain structures start with a determiner, which is not a cased slot, so they
+    give up nothing. A named shape or a planned length that leads with a content word
+    does give up the bit, and `structure_bits` prices it that way.
     """
     if base_slot(slot) not in CASED:
         return pool
@@ -674,8 +675,8 @@ def choose_structure(stream, pools, target_bits):
 def selection_bits(pools, target_bits):
     """What choosing the structure in secret is worth: log2 of the eligible count.
 
-    Added to the slot bits it is exactly -log2 of the probability of the phrase:
-    one structure in N, then one word per slot.
+    Added to the slot bits it is exactly -log2 of the probability of the draws: one
+    structure in N, then one word per slot. See `entropy.bits_for`.
     """
     return entropy.bits_for([len(eligible_structures(pools, target_bits))])
 

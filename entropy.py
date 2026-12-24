@@ -11,6 +11,14 @@ BANDS = (
 
 
 def bits_for(sizes):
+    """The surprise of one uniform, independent draw from each list, in bits.
+
+    A draw from a list of N has probability 1/N and a surprise of -log2(1/N), which
+    is log2(N). Independent probabilities multiply, so the surprises add. A draw that
+    is not uniform, or that depends on another, is not priced correctly here.
+
+    A list of one is a slot with no choice to make: probability 1, surprise zero.
+    """
     return sum(log2(size) for size in sizes if size > 1)
 
 
@@ -22,6 +30,11 @@ def strength(bits):
 
 
 def guesses_at(bits, rate):
+    """Seconds an attacker needs on average: half the space at that rate.
+
+    The expected time to find a secret, and the figure the CLI prints. `outlasts` is
+    the time to be certain of finding it, over the whole space, and is twice this.
+    """
     return 2 ** (bits - 1) / rate
 
 
@@ -58,6 +71,10 @@ def composition_bits(length, classes=None):
 
     Forcing a class removes strings from the space, so this is always below
     `password_bits`. Counted by inclusion-exclusion over the excluded classes.
+
+    Still a surprise: every permitted password is equally likely, so it is log2 of
+    how many there are. `bits_for` cannot supply it, because a required class makes
+    the characters depend on one another.
     """
     classes = CHARACTER_CLASSES if classes is None else classes
     names = tuple(classes)
@@ -93,6 +110,7 @@ def outlasts(bits, rate):
 
     The inverse of `window_bits`, and the only non-arbitrary rotation window for
     a given secret — every shorter window leaves the attacker short, every longer
-    one is time the attacker did not need.
+    one is time the attacker did not need. `guesses_at` is the average instead, over
+    half the space.
     """
     return 2 ** bits / rate
