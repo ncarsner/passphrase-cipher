@@ -1,4 +1,4 @@
-# passphrase-cipher
+# sentenceware
 #### an experiment in generating access protocols rooted in time and oriented around language.
 
 Passphrases are assembled from part-of-speech word lists by uniform, diceware-style
@@ -7,17 +7,27 @@ date decides only how often a derived phrase rotates.
 
 ## Usage
 
-Standard library only. No install step.
+Standard library only. From a clone there is no install step:
 
 ```
-python main.py
+python -m sentenceware
 ```
+
+Without a clone, `uvx` builds the command from the repository and runs it, with every
+option below available:
+
+```
+uvx --from git+https://github.com/ncarsner/passphrase-cipher sentenceware
+```
+
+Keep the `--from`. The project is not published to PyPI, so a bare
+`uvx sentenceware` would run whatever anybody else uploads under that name.
 
 Draws fresh entropy and prints a phrase, with the sentence structure and entropy
 estimate on stderr. Only derived mode consults the date, and only it prints a key.
 
 ```
-PASSPHRASE_SECRET=... python main.py --mode derived --label mail
+PASSPHRASE_SECRET=... python -m sentenceware --mode derived --label mail
 ```
 
 Derived mode reproduces the same phrase for the same secret, label and date, so a
@@ -25,7 +35,7 @@ phrase can be regenerated instead of stored. Without the environment variable th
 secret is prompted for.
 
 ```
-python main.py --mode dice
+python -m sentenceware --mode dice
 ```
 
 Dice mode reads physical rolls from stdin, prompting for the structure and then for
@@ -434,7 +444,7 @@ joins the thirteen plain structures in the candidate pool, so a phrase off the d
 path may be a proper-noun sentence or a repeat frame as readily as a plain one:
 
 ```
-$ python main.py --quiet
+$ python -m sentenceware --quiet
 Fortunes on Oxygen seem true but Faint yet uncovered or Faraway yet Rough
 Dante Alighieri Advances past loyalty and Sands onto Irony or Grooves onto wool
 ```
@@ -468,7 +478,7 @@ by reading each word back into a list it could have come from and adding up what
 those draws would have been worth.
 
 ```
-$ echo "crafty quiet camels kick carbon quickly" | python main.py --verify
+$ echo "crafty quiet camels kick carbon quickly" | python -m sentenceware --verify
 crafty   adjective   10.3
 quiet    adjective   11.3
 camels   noun        11.3
@@ -737,7 +747,7 @@ This is what the date key is for. In derived mode the secret is memorized once a
 never changes; the date changes, and the phrase changes with it:
 
 ```
-PASSPHRASE_SECRET=... python main.py --mode derived --label mail
+PASSPHRASE_SECRET=... python -m sentenceware --mode derived --label mail
 ```
 
 The output rotates on the schedule set by `--rotate`, and every rotation is a full
@@ -891,7 +901,7 @@ answer.
 `--affix` appends one uppercase letter, one digit and one symbol, in that order:
 
 ```
-python main.py --words 13 --affix
+python -m sentenceware --words 13 --affix
 ```
 
 ```
@@ -1029,14 +1039,14 @@ agreeing across three clauses with one subject. Its one `and` reopens the role a
 nominal arrives before `returns`, so the subject carries; the clause before it has no
 `and` at all, so the role never reopens and `college` cannot take it.
 
-The rule lives in `grammar.py` as three named sets — `NOMINAL`, `CLOSES_SUBJECT` and
-`OPENS_CLAUSE` — under a `Clause structure` comment that works the example through
-slot by slot, immediately above the constants and referenced again from the line in
-`render` that uses them. **A new slot has to be entered in the right sets**, or its
-agreement will be wrong without failing anything, which is exactly how the mass-noun
-fault survived. A test asserts the sets do not overlap, that every noun-bearing slot
-is classified, and that the only slots left outside are the four that cannot bear on
-agreement at all.
+The rule lives in `sentenceware/grammar.py` as three named sets — `NOMINAL`,
+`CLOSES_SUBJECT` and `OPENS_CLAUSE` — under a `Clause structure` comment that works
+the example through slot by slot, immediately above the constants and referenced again
+from the line in `render` that uses them. **A new slot has to be entered in the right
+sets**, or its agreement will be wrong without failing anything, which is exactly how
+the mass-noun fault survived. A test asserts the sets do not overlap, that every
+noun-bearing slot is classified, and that the only slots left outside are the four
+that cannot bear on agreement at all.
 
 ### A determiner never precedes a bare slot
 
@@ -1386,7 +1396,7 @@ followed was customization, and it is all in the history, in order: padded to 12
 cut down to single-word entries — *mess up*, *due to* and *according to* were the
 only three carrying a space; stripped of the 197 noun entries that were not countable
 singulars; and finally thirteen entries swapped out for baseline vocabulary.
-`git log -- _nouns.py` and its siblings are the record.
+`git log --follow -- sentenceware/_nouns.py` and its siblings are the record.
 
 The lists the rewrite added — mass nouns, proper nouns, conjunctions, copulas,
 subordinators, day names — were written here too, and the commits that introduced them
@@ -1464,11 +1474,13 @@ uv run python -m unittest discover -s tests
 ```
 
 The generator is standard library only; `uv` is the project manager, and the one
-locked dependency, `codespell`, is a development tool. `pyproject.toml` declares
-Python 3.11 as the floor and `.python-version` pins development to 3.14. The suite
-runs on push and on every pull request against Python 3.11 through 3.14, with the
-lockfile checked against `pyproject.toml` and every tracked file but `CLAUDE.md`,
-whose spelling table names the British forms, checked for American spelling.
+locked dependency, `codespell`, is a development tool. `hatchling` builds the package
+and is not needed to run it. `pyproject.toml` declares Python 3.11 as the
+floor and `.python-version` pins development to 3.14. The suite runs on push and on
+every pull request against Python 3.11 through 3.14, with the lockfile checked against
+`pyproject.toml`, the packaged command run through `uvx`, and every tracked file but
+`CLAUDE.md`, whose spelling table names the British forms, checked for American
+spelling.
 
 A second workflow holds the version-control record to the conventions in
 `CLAUDE.md`: commit messages, pull request titles and bodies, and the owner's issues

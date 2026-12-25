@@ -4,13 +4,7 @@ import sys
 from datetime import datetime
 from getpass import getpass
 
-import affix
-import derive
-import dice
-import entropy
-import functions
-import grammar
-import verify
+from . import affix, derive, dice, entropy, functions, grammar, verify
 
 SECRET_ENV = "PASSPHRASE_SECRET"
 DEFAULT_TARGET_BITS = 77.5
@@ -19,6 +13,7 @@ GUESS_RATE = 1e12
 
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(
+        prog="sentenceware",
         description="Generate a date-rooted passphrase by diceware-style sampling."
     )
     parser.add_argument(
@@ -263,7 +258,3 @@ def main(argv=None):
             folded += chosen + (affix.bits() if args.affix else 0.0)
             print(f"normalized {folded:.1f} bits ({entropy.strength(folded)}) "
                   f"if the receiving system normalizes text before comparing", file=sys.stderr)
-
-
-if __name__ == "__main__":
-    main()

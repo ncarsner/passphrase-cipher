@@ -13,14 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-import affix
-import derive
-import dice
-import entropy
-import functions
-import grammar
-import main
-import verify
+from sentenceware import affix, derive, dice, entropy, functions, grammar, main, verify
 
 
 SPELLED = {3: "three", 9: "nine"}
@@ -115,6 +108,14 @@ class Derivation(unittest.TestCase):
     def test_rejects_empty_secret(self):
         with self.assertRaises(ValueError):
             derive.KeyStream("", self.context)
+
+    def test_the_key_schedule_is_fixed(self):
+        """Bytes from before the project was renamed. DOMAIN still carries the old name.
+
+        If this fails, every phrase anybody has derived has become unreachable.
+        """
+        self.assertEqual(derive.KeyStream("hunter2", "ctx").read(16).hex(),
+                         "2a231899c98332261fc184328c423bee")
 
 
 class Grammar(unittest.TestCase):
@@ -292,7 +293,8 @@ class WordLists(unittest.TestCase):
             self.assertEqual(len(self.pools[name]), 6 ** 4, name)
 
     def test_source_lists_have_no_duplicates(self):
-        import _adjectives, _adverbs, _articles, _nouns, _prepositions, _verbs
+        from sentenceware import (_adjectives, _adverbs, _articles, _nouns, _prepositions,
+                                  _verbs)
 
         sources = {
             "adjective": _adjectives.adjective,
@@ -1813,7 +1815,7 @@ class ClauseSets(unittest.TestCase):
         self.assertEqual(unclassified, {"article", "adjective", "adverb", "copula"})
 
     def test_the_rule_is_documented_where_it_is_implemented(self):
-        source = (Path(__file__).resolve().parent.parent / "grammar.py").read_text()
+        source = (Path(__file__).resolve().parent.parent / "sentenceware" / "grammar.py").read_text()
         self.assertIn("Clause structure", source)
         self.assertIn("vessels of fortune are soft-spoken", source)
         self.assertIn('open_subject = True  # see "Clause structure" above', source)
@@ -1901,7 +1903,7 @@ class ProperNounSlots(unittest.TestCase):
         rotate every derived phrase. It builds the name from strftime instead, so
         the lists can be edited freely.
         """
-        source = (Path(__file__).resolve().parent.parent / "functions.py").read_text()
+        source = (Path(__file__).resolve().parent.parent / "sentenceware" / "functions.py").read_text()
         self.assertNotIn("_days", source)
         self.assertNotIn("grammar", source)
         key = functions.date_key(datetime(2026, 9, 8), "day")
@@ -1956,7 +1958,7 @@ class DeterminerPlacement(unittest.TestCase):
         self.assertEqual(self.offenders(("article", "noun", "verb")), [])
 
     def test_the_constraint_is_documented_where_it_is_implemented(self):
-        source = (Path(__file__).resolve().parent.parent / "grammar.py").read_text()
+        source = (Path(__file__).resolve().parent.parent / "sentenceware" / "grammar.py").read_text()
         self.assertIn("BARE is a promise to the renderer", source)
 
 
@@ -1997,7 +1999,7 @@ class AmericanSpelling(unittest.TestCase):
         CLAUDE.md belongs to the repository owner.
         """
         root = Path(__file__).resolve().parent.parent
-        return ([root / "README.md"] + sorted(root.glob("[a-z]*.py"))
+        return ([root / "README.md"] + sorted((root / "sentenceware").glob("[a-z]*.py"))
                 + sorted((root / "tools").glob("*.py")) + [Path(__file__)])
 
     def test_no_british_spelling_survives_in_prose(self):
@@ -2322,7 +2324,7 @@ class DocumentedFigures(unittest.TestCase):
         self.assertEqual([w for w in sampled if w not in verbs], [])
 
     def test_the_readme_counts_the_determiners(self):
-        from _articles import article
+        from sentenceware._articles import article
         drawn = set(article) - set(grammar.SPELLING_ONLY)
         self.assertIn(f"The article list holds {len(article)} words", self.readme)
         self.assertIn(f"so {len(drawn)} are drawn", self.readme)
@@ -2431,7 +2433,7 @@ class DocumentedFigures(unittest.TestCase):
     def test_the_readme_quotes_the_worked_verification(self):
         """The example run under "Verifying a phrase you chose", line by line."""
         phrase = "crafty quiet camels kick carbon quickly"
-        self.assertIn(f'echo "{phrase}" | python main.py --verify', self.readme)
+        self.assertIn(f'echo "{phrase}" | python -m sentenceware --verify', self.readme)
         report = verify.read(phrase)
         column = max(len(word.word) for word in report.words)
         for word in report.words:

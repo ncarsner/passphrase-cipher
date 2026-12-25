@@ -4,8 +4,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-import dice
-import grammar
+from sentenceware import dice, grammar
 
 DICE_SIZES = (36, 216, 1296, 7776)
 
@@ -55,19 +54,19 @@ def source_lists():
     so a duplicate or a stray capital would be hidden behind work the builder did.
     These are the files.
     """
-    from _adjectives import adjective
-    from _adverbs import adverb
-    from _articles import article
-    from _conjunctions import conjunction
-    from _copulas import copula
-    from _days import day
-    from _mass import mass
-    from _nouns import noun
-    from _prepositions import preposition
-    from _pronouns import pronoun
-    from _propers import proper
-    from _subordinators import subordinator
-    from _verbs import verb
+    from sentenceware._adjectives import adjective
+    from sentenceware._adverbs import adverb
+    from sentenceware._articles import article
+    from sentenceware._conjunctions import conjunction
+    from sentenceware._copulas import copula
+    from sentenceware._days import day
+    from sentenceware._mass import mass
+    from sentenceware._nouns import noun
+    from sentenceware._prepositions import preposition
+    from sentenceware._pronouns import pronoun
+    from sentenceware._propers import proper
+    from sentenceware._subordinators import subordinator
+    from sentenceware._verbs import verb
 
     loose = {"padded": False}
     return (

@@ -14,9 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-import derive
-import entropy
-import grammar
+from sentenceware import derive, entropy, grammar
 
 BASELINES = grammar.BASELINES
 

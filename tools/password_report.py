@@ -12,8 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-import entropy
-import grammar
+from sentenceware import entropy, grammar
 
 RATES = ((100, "online, 100/s"), (1e10, "GPU, 1e10/s"), (1e12, "offline, 1e12/s"))
 # Windows chosen to bracket the lengths where rows change state, not to match any

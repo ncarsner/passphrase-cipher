@@ -1,10 +1,17 @@
 [project]
-name = "passphrase-cipher"
+name = "sentenceware"
 version = "0.1.0"
-description = "Developing passphrases oriented around natural language usage, measured against conventional ASCII-printable character usage."
+description = "Diceware-style passphrases drawn as grammatical sentences, with their entropy measured."
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = []
+
+[project.scripts]
+sentenceware = "sentenceware.main:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
 
 [dependency-groups]
 dev = ["codespell==2.4.1"]
