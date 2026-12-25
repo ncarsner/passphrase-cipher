@@ -2433,7 +2433,7 @@ class DocumentedFigures(unittest.TestCase):
     def test_the_readme_quotes_the_worked_verification(self):
         """The example run under "Verifying a phrase you chose", line by line."""
         phrase = "crafty quiet camels kick carbon quickly"
-        self.assertIn(f'echo "{phrase}" | python -m sentenceware --verify', self.readme)
+        self.assertIn(f'echo "{phrase}" | uvx sentenceware --verify', self.readme)
         report = verify.read(phrase)
         column = max(len(word.word) for word in report.words)
         for word in report.words:

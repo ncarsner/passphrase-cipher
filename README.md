@@ -7,36 +7,33 @@ date decides only how often a derived phrase rotates.
 
 ## Usage
 
-Standard library only. From a clone there is no install step:
-
 ```
-python -m sentenceware
+uvx sentenceware
 ```
 
-Without a clone, `uvx` builds the command from the repository and runs it, with every
-option below available:
+`uvx` runs it without installing anything. To keep the command, use
+`uv tool install sentenceware`, `pipx install sentenceware` or
+`pip install sentenceware`, and drop the `uvx` from what follows. It needs Python 3.11
+or later and nothing outside the standard library.
+
+With no options it draws fresh entropy and prints a phrase, with the sentence
+structure and entropy estimate on stderr. Only derived mode consults the date, and
+only it prints a key.
 
 ```
-uvx --from git+https://github.com/ncarsner/passphrase-cipher sentenceware
-```
-
-Releases go to [PyPI](https://pypi.org/project/sentenceware/), and a bare
-`uvx sentenceware` runs the latest one. Until that page lists a release from this
-repository, keep the `--from`: the name is not reserved before the first upload.
-
-Draws fresh entropy and prints a phrase, with the sentence structure and entropy
-estimate on stderr. Only derived mode consults the date, and only it prints a key.
-
-```
-PASSPHRASE_SECRET=... python -m sentenceware --mode derived --label mail
+PASSPHRASE_SECRET=... uvx sentenceware --mode derived --label mail
 ```
 
 Derived mode reproduces the same phrase for the same secret, label and date, so a
 phrase can be regenerated instead of stored. Without the environment variable the
 secret is prompted for.
 
+The word lists and the sentence shapes are part of what a phrase is derived from, so a
+release that changes either can change every derived phrase. Pin the version for a
+phrase you depend on: `uvx sentenceware@0.1.1`.
+
 ```
-python -m sentenceware --mode dice
+uvx sentenceware --mode dice
 ```
 
 Dice mode reads physical rolls from stdin, prompting for the structure and then for
@@ -276,7 +273,8 @@ entropy claim false. Prepositions are the only content-bearing list that pays it
 English does not supply 216 worth using.
 
 `tools/dice_table.py` prints the roll-to-word table for a list, or for all of them,
-in columns meant for paper:
+in columns meant for paper. The scripts in `tools/` come with the source, not with the
+installed package, and run from its root:
 
 ```
 python tools/dice_table.py article
@@ -445,7 +443,7 @@ joins the thirteen plain structures in the candidate pool, so a phrase off the d
 path may be a proper-noun sentence or a repeat frame as readily as a plain one:
 
 ```
-$ python -m sentenceware --quiet
+$ uvx sentenceware --quiet
 Fortunes on Oxygen seem true but Faint yet uncovered or Faraway yet Rough
 Dante Alighieri Advances past loyalty and Sands onto Irony or Grooves onto wool
 ```
@@ -479,7 +477,7 @@ by reading each word back into a list it could have come from and adding up what
 those draws would have been worth.
 
 ```
-$ echo "crafty quiet camels kick carbon quickly" | python -m sentenceware --verify
+$ echo "crafty quiet camels kick carbon quickly" | uvx sentenceware --verify
 crafty   adjective   10.3
 quiet    adjective   11.3
 camels   noun        11.3
@@ -748,7 +746,7 @@ This is what the date key is for. In derived mode the secret is memorized once a
 never changes; the date changes, and the phrase changes with it:
 
 ```
-PASSPHRASE_SECRET=... python -m sentenceware --mode derived --label mail
+PASSPHRASE_SECRET=... uvx sentenceware --mode derived --label mail
 ```
 
 The output rotates on the schedule set by `--rotate`, and every rotation is a full
@@ -902,7 +900,7 @@ answer.
 `--affix` appends one uppercase letter, one digit and one symbol, in that order:
 
 ```
-python -m sentenceware --words 13 --affix
+uvx sentenceware --words 13 --affix
 ```
 
 ```
@@ -1386,7 +1384,7 @@ determiner and a verb can open a sentence unconjugated.
 
 ### Provenance
 
-Every list was written for this repository. The four content lists came first, and
+Every list was written for this project. The four content lists came first, and
 they came by hand: adjective, adverb, noun and verb were populated entry by entry in
 December 2023 — 1158, 513, 1019 and 733 words — before there was a sampler to draw
 them, and they held those sizes until the rewrite.
@@ -1397,7 +1395,7 @@ followed was customization, and it is all in the history, in order: padded to 12
 cut down to single-word entries — *mess up*, *due to* and *according to* were the
 only three carrying a space; stripped of the 197 noun entries that were not countable
 singulars; and finally thirteen entries swapped out for baseline vocabulary.
-`git log --follow -- sentenceware/_nouns.py` and its siblings are the record.
+The source history of `_nouns.py` and its siblings is the record.
 
 The lists the rewrite added — mass nouns, proper nouns, conjunctions, copulas,
 subordinators, day names — were written here too, and the commits that introduced them
@@ -1407,7 +1405,7 @@ On licensing, then, there is nothing owing. No list derives from EFF's wordlists
 from Diceware's, or from a frequency corpus, and none carries a third-party notice
 because none is owed one. The sizes coincide with theirs — EFF's short list is also
 1296 words — because both count in powers of six, not because either was taken from
-the other. The whole vocabulary is the repository owner's own work, and the MIT
+the other. The whole vocabulary is the author's own work, and the MIT
 license on it is the only one that applies.
 
 ### What is enforced
@@ -1442,7 +1440,7 @@ Most of the rules above are tests rather than good intentions:
 Spelling is American throughout — the word lists, the README, the code and its
 comments. The check is a denylist rather than a rule, because there is no rule: `-ise`
 is right in *surprise* and wrong in the `-ize` verbs, and only a dictionary knows
-which. It holds the forms that were actually in the repository rather than guessing at
+which. It holds the forms that were actually in the project rather than guessing at
 ones nobody has written, and it reads its own file too, so the list is built from the
 American spellings rather than written out.
 
@@ -1454,6 +1452,19 @@ one hemisphere, whether an adverb earns its place. Those are review, not asserti
 and miscased entries, and — for the seven that are pinned to a size — how far each sits
 from the next dice-clean one. For the six English decides the length of it reports
 the reroll rate instead, because the distance to 216 is not a shortfall there.
+
+## Other generators
+
+Several packages on PyPI cover neighboring ground, and one of them may fit better:
+
+| package | what it makes |
+|---|---|
+| [`diceware`](https://pypi.org/project/diceware/), [`xkcdpass`](https://pypi.org/project/xkcdpass/) | words drawn at random, with no sentence around them |
+| [`betterpassphrase`](https://pypi.org/project/betterpassphrase/) | grammatical phrases built from parts of speech |
+| [`lesspass`](https://pypi.org/project/lesspass/), [`derivepassphrase`](https://pypi.org/project/derivepassphrase/) | a password for each site, derived from a master secret |
+
+This one draws a sentence, can derive it from a secret and rotate it by date, and
+prints what each phrase is worth.
 
 ## Known gaps
 
@@ -1468,24 +1479,16 @@ turns on a part-of-speech pun, `camels` on alliteration, `aunt` on narrative. Al
 three work by correlating word choices, which is exactly what destroys entropy. The
 generator borrows their skeletons, not their wit.
 
-## Tests
+## Development
+
+The tests and `tools/` are in the source repository rather than the package. From its
+root, `uv run sentenceware` runs the working copy and this runs the suite:
 
 ```
 uv run python -m unittest discover -s tests
 ```
 
-The generator is standard library only; `uv` is the project manager, and the one
-locked dependency, `codespell`, is a development tool. `hatchling` builds the package
-and is not needed to run it. `pyproject.toml` declares Python 3.11 as the
-floor and `.python-version` pins development to 3.14. The suite runs on push and on
-every pull request against Python 3.11 through 3.14, with the lockfile checked against
-`pyproject.toml`, the packaged command run through `uvx`, and every tracked file but
-`CLAUDE.md`, whose spelling table names the British forms, checked for American
-spelling.
-
-A second workflow holds the version-control record to the conventions in
-`CLAUDE.md`: commit messages, pull request titles and bodies, and the owner's issues
-and comments carry no tool or agent attribution and no British spelling, every
-commit is authored by the owner, and pull request, issue and comment bodies are
-written one paragraph per line. `tools/check_record.py` is the check; whether a body
-reads as an engineering document is left to review.
+`uv` is the project manager, `hatchling` builds the package, and the one locked
+dependency, `codespell`, is a development tool. The suite runs on every pull request
+against Python 3.11 through 3.14, with the lockfile, the packaged command and American
+spelling checked beside it. A pull request merges only once all of them pass.
