@@ -1,6 +1,6 @@
 [project]
 name = "sentenceware"
-version = "0.1.0"
+version = "0.1.1"
 description = "Diceware-style passphrases drawn as grammatical sentences, with their entropy measured."
 readme = "README.md"
 license = "MIT"
