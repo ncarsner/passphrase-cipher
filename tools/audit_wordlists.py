@@ -60,6 +60,7 @@ def source_lists():
     from _articles import article
     from _conjunctions import conjunction
     from _copulas import copula
+    from _days import day
     from _mass import mass
     from _nouns import noun
     from _prepositions import preposition
@@ -67,7 +68,6 @@ def source_lists():
     from _propers import proper
     from _subordinators import subordinator
     from _verbs import verb
-    from _weekdays import weekday
 
     loose = {"padded": False}
     return (
@@ -76,6 +76,7 @@ def source_lists():
         ("article", article, loose),
         ("conjunction", conjunction, loose),
         ("copula", copula, loose),
+        ("day", day, {"capitalized": True}),
         ("mass", mass, {}),
         ("noun", noun, {}),
         ("preposition", preposition, loose),
@@ -85,7 +86,6 @@ def source_lists():
         ("proper", [name for name, _ in proper], {"capitalized": True}),
         ("subordinator", subordinator, loose),
         ("verb", verb, {}),
-        ("weekday", weekday, dict(loose, capitalized=True)),
     )
 
 

@@ -334,6 +334,8 @@ class WordLists(unittest.TestCase):
 
     def test_no_entry_carries_a_space(self):
         for name, words in self.pools.items():
+            if name in grammar.PROPER_SLOTS:
+                continue  # a name is one entry however many words it runs to
             spaced = [w for w in words if " " in w]
             self.assertEqual(spaced, [], f"{name}: {spaced}")
 
@@ -746,7 +748,7 @@ class NewSlots(unittest.TestCase):
         self.pools = grammar.build_pools(mixed_case=False)
 
     def test_the_four_lists_are_present(self):
-        for name, size in (("mass", 6 ** 3), ("conjunction", 8), ("copula", 8), ("weekday", 7)):
+        for name, size in (("mass", 6 ** 3), ("conjunction", 8), ("copula", 8), ("day", 36)):
             self.assertEqual(len(self.pools[name]), size, name)
 
     def test_mass_list_is_dice_clean(self):
@@ -772,10 +774,10 @@ class NewSlots(unittest.TestCase):
         structure = ("bare_plural", "verb")
         self.assertEqual(grammar.render(structure, ["camel", "kick"]), "Camels kick")
 
-    def test_mass_and_weekday_stay_bare_and_singular(self):
+    def test_mass_and_day_stay_bare_and_singular(self):
         self.assertEqual(grammar.render(("mass", "verb"), ["carbon", "drift"]), "Carbon drifts")
-        self.assertEqual(grammar.render(("weekday", "verb"), ["Tuesday", "arrive"]), "Tuesday arrives")
-        self.assertEqual(grammar.render(("preposition", "weekday"), ["on", "Tuesday"]), "On Tuesday")
+        self.assertEqual(grammar.render(("day", "verb"), ["Tuesday", "arrive"]), "Tuesday arrives")
+        self.assertEqual(grammar.render(("preposition", "day"), ["on", "Tuesday"]), "On Tuesday")
 
     def test_a_mass_subject_takes_a_singular_copula(self):
         self.assertEqual(grammar.render(("mass", "copula"), ["fortune", "be"]), "Fortune is")
@@ -815,9 +817,10 @@ class NewSlots(unittest.TestCase):
         for name, structure in grammar.SHAPES.items():
             words = grammar.compose(structure, self.pools, derive.RandomStream())
             rendered = len(grammar.render(structure, words).split())
-            if "proper" in structure:
-                # A proper noun is one draw and one chunk, spread over one word or
-                # several: "Tokyo" and "the Great Smoky Mountains" cost the same.
+            if set(grammar.PROPER_SLOTS) & set(structure):
+                # A name is one draw and one chunk, spread over one word or several:
+                # "Tokyo" and "the Great Smoky Mountains" cost the same, and so do
+                # "Tuesday" and "Labor Day".
                 self.assertGreaterEqual(rendered, grammar.word_count(structure), name)
             else:
                 self.assertEqual(rendered, grammar.word_count(structure), name)
@@ -1207,11 +1210,11 @@ class RecallBudget(unittest.TestCase):
         for name in grammar.SHAPES:
             grown = grammar.grow(name)
             phrase = grammar.render(grown, grammar.compose(grown, self.pools, stream))
-            # One slot is one draw and one chunk. A proper noun spends several words
+            # One slot is one draw and one chunk. A name can spend several words
             # on it, so the rendered length is at least the slot count, never less.
             self.assertGreaterEqual(len(phrase.split()), grammar.word_count(grown),
                                     f"{name}: {phrase}")
-            if not any(slot == "proper" for slot in grown):
+            if not any(slot in grammar.PROPER_SLOTS for slot in grown):
                 self.assertEqual(len(phrase.split()), grammar.word_count(grown),
                                  f"{name}: {phrase}")
 
@@ -1277,7 +1280,7 @@ class PronounAgreement(unittest.TestCase):
         """Storing it would reorder the pool and rotate every phrase drawing a pronoun.
 
         `derive.choose` indexes into the sorted pool, and "I" sorts ahead of "he".
-        Only one of the seven entries takes a capital, so unlike the weekdays the
+        Only one of the seven entries takes a capital, so unlike the day names the
         order would not survive. It would also break the agreement lookup, which
         reads the stored form: a stored "I" misses FIRST_PERSON_COPULA and prints
         "I are".
@@ -1501,7 +1504,7 @@ class MixedCase(unittest.TestCase):
             for word in self.mixed[slot]:
                 self.assertEqual(grammar.lower_first(word), word.lower(), f"{slot}: {word}")
 
-    def test_function_words_and_weekdays_are_never_cased(self):
+    def test_function_words_and_day_names_are_never_cased(self):
         for slot in self.mixed:
             if slot in grammar.CASED:
                 continue
@@ -1594,7 +1597,7 @@ class SentenceCase(unittest.TestCase):
             self.assertFalse(any(grammar.is_capitalized(word) for word in pool), slot)
 
     def test_a_sentence_initial_function_slot_is_untouched(self):
-        for slot in ("article", "preposition", "copula", "pronoun", "weekday"):
+        for slot in ("article", "preposition", "copula", "pronoun", "day"):
             self.assertEqual(grammar.initial_pool(slot, self.pools[slot]), self.pools[slot], slot)
 
     def test_the_capital_costs_nothing_where_a_determiner_leads(self):
@@ -1799,7 +1802,7 @@ class ClauseSets(unittest.TestCase):
         self.assertEqual(set(grammar.CLOSES_SUBJECT) & set(grammar.OPENS_CLAUSE), set())
 
     def test_every_bare_or_determined_noun_slot_can_be_a_subject(self):
-        for slot in ("noun", "bare_plural", "proper", "mass", "weekday", "bare_noun"):
+        for slot in ("noun", "bare_plural", "proper", "mass", "day", "bare_noun"):
             self.assertIn(slot, grammar.NOMINAL, slot)
 
     def test_a_slot_that_governs_agreement_is_classified(self):
@@ -1830,20 +1833,66 @@ class ProperNounSlots(unittest.TestCase):
             for entry in self.lower[slot]:
                 word = entry[0] if isinstance(entry, tuple) else entry
                 self.assertNotEqual(word, word.lower(), f"{slot}: {word}")
-        for entry in self.lower["weekday"]:
-            self.assertTrue(grammar.is_capitalized(entry), entry)
 
     def test_the_capital_costs_no_bits(self):
-        self.assertEqual(len(self.lower["weekday"]), 7)
+        self.assertEqual(len(self.lower["day"]), 6 ** 2)
         for slot in grammar.PROPER_SLOTS:
             self.assertEqual(self.pools[slot], self.lower[slot], slot)
 
-    def test_a_weekday_reads_as_a_weekday_wherever_it_lands(self):
+    def test_a_day_name_reads_as_one_wherever_it_lands(self):
         structure = grammar.SHAPES["aunt"]
         words = [("your", grammar.SINGULAR), "aunt", "plant", "silver", "maple", "in",
                  ("a", grammar.SINGULAR), "corner", "of", ("her", grammar.SINGULAR), "garden",
                  "on", "Tuesday"]
         self.assertTrue(grammar.render(structure, words).endswith("on Tuesday"))
+
+    def test_every_day_name_is_words_a_reader_can_type(self):
+        """Letters and single spaces, and a capital on every word but the small ones."""
+        for entry in self.lower["day"]:
+            words = entry.split(" ")
+            self.assertTrue(all(word.isascii() and word.isalpha() for word in words), entry)
+            self.assertTrue(all(grammar.is_capitalized(word) for word in words
+                                if word not in ("the", "of")), entry)
+
+    def test_a_planned_day_name_is_one_word(self):
+        """--words promises a count, so it draws only the names that keep it."""
+        planned = grammar.drawn_from("day*1", self.pools)
+        self.assertEqual(len(planned), 12)
+        self.assertTrue(all(" " not in entry for entry in planned), planned)
+        self.assertLess(set(planned), set(self.pools["day"]))
+
+    def test_every_day_name_reads_back_as_one_draw(self):
+        for entry in self.pools["day"]:
+            last = verify.read(f"we rest on {entry}").words[-1]
+            self.assertEqual((last.word, last.reading), (entry, "day"))
+
+    def test_a_day_name_typed_with_its_apostrophe_is_the_same_name(self):
+        for typed, entry in (("New Year's Eve", "New Years Eve"),
+                             ("New Year\u2019s Day", "New Years Day"),
+                             ("Mother's Day", "Mothers Day"),
+                             ("Valentine's Day", "Valentines Day"),
+                             ("St. Patrick's Day", "St Patricks Day"),
+                             ("Indigenous Peoples' Day", "Indigenous Peoples Day"),
+                             ("Presidents' Day", "Presidents Day")):
+            self.assertIn(entry, self.pools["day"])
+            for mixed_case in (True, False):
+                self.assertEqual(verify.read(f"we rest on {typed}", mixed_case),
+                                 verify.read(f"we rest on {entry}", mixed_case), typed)
+
+    def test_the_seven_weekdays_are_all_day_names(self):
+        weekdays = {datetime(2026, 9, 7 + offset).strftime("%A") for offset in range(7)}
+        self.assertLessEqual(weekdays, set(self.lower["day"]))
+
+    def test_a_day_name_costs_more_than_it_carries(self):
+        """Why one length is allowed a chunk more, and why a longer list is no way out.
+
+        It spends a chunk like a content word and is worth less than one, and the
+        difference is the whole of what showing it costs.
+        """
+        content = entropy.bits_for([len(self.pools["noun"])])
+        carried = entropy.bits_for([len(grammar.drawn_from("day*1", self.pools))])
+        self.assertEqual(grammar.chunks(("day*1",)), grammar.chunks(("noun",)))
+        self.assertAlmostEqual(content - carried, 7.8, places=1)
 
     def test_the_date_key_does_not_read_the_wordlist(self):
         """The key names a weekday too, and the two representations are separate.
@@ -1853,7 +1902,7 @@ class ProperNounSlots(unittest.TestCase):
         the lists can be edited freely.
         """
         source = (Path(__file__).resolve().parent.parent / "functions.py").read_text()
-        self.assertNotIn("_weekdays", source)
+        self.assertNotIn("_days", source)
         self.assertNotIn("grammar", source)
         key = functions.date_key(datetime(2026, 9, 8), "day")
         self.assertIn("tuesday", key.split("|") if "|" in key else key.split())
@@ -2106,7 +2155,7 @@ class DocumentedFigures(unittest.TestCase):
     def test_the_dice_table_matches_the_pools(self):
         rows = (("noun", 2592, 5, 0), ("proper", 1296, 4, 0), ("mass", 432, 4, 0),
                 ("article", 36, 2, 0), ("preposition", 60, 3, 36),
-                ("conjunction", 8, 2, 4), ("weekday", 7, 2, 1), ("pronoun", 7, 2, 1))
+                ("conjunction", 8, 2, 4), ("day", 36, 2, 0), ("pronoun", 7, 2, 1))
         for slot, size, dice_count, rerolled in rows:
             self.assertEqual(len(self.pools[slot]), size, slot)
             count, span, accepted = dice.reach(size)
@@ -2118,6 +2167,7 @@ class DocumentedFigures(unittest.TestCase):
                     "| proper | 1296 | 4 | none |",
                     "| mass | 432 | 4 | none |",
                     "| article | 36 | 2 | none |",
+                    "| day | 36 | 2 | none |",
                     "| preposition | 60 | 3 | 36 of 216 |"):
             self.assertIn(row, self.readme, row)
 
@@ -2286,8 +2336,9 @@ class DocumentedFigures(unittest.TestCase):
             ("mass", "mass", "216", 4),
             ("preposition", "preposition", "60", 3),
             ("article", "article", "26", 2),
+            ("day", "day", "36", 2),
             ("conjunction, copula, subordinator", "conjunction", "8 each", 2),
-            ("pronoun, weekday", "pronoun", "7 each", 2),
+            ("pronoun", "pronoun", "7", 2),
         )
         for label, slot, written, dice_count in rows:
             size = len(self.pools[slot])
@@ -2538,20 +2589,20 @@ class PlannedLengths(unittest.TestCase):
     def test_no_length_costs_the_reader_more_than_it_did(self):
         """Bits bought with extra content words are bits the reader pays to recall."""
         for length, (_, before) in self.BEFORE.items():
-            if length == grammar.WEEKDAY_LENGTH:
+            if length == grammar.DAY_LENGTH:
                 continue  # the one length that spends a chunk more, on purpose
             structure = grammar.structure_of_length(length)
             self.assertLessEqual(grammar.chunks(structure), before, f"--words {length}")
 
     def test_exactly_one_length_costs_a_chunk_more_than_it_did(self):
-        """And it is the one that seats a weekday. Nothing else moved."""
+        """And it is the one that seats a day name. Nothing else moved."""
         dearer = [length for length, (_, before) in self.BEFORE.items()
                   if grammar.chunks(grammar.structure_of_length(length)) > before]
-        self.assertEqual(dearer, [grammar.WEEKDAY_LENGTH])
-        structure = grammar.structure_of_length(grammar.WEEKDAY_LENGTH)
-        self.assertIn("weekday", structure)
+        self.assertEqual(dearer, [grammar.DAY_LENGTH])
+        structure = grammar.structure_of_length(grammar.DAY_LENGTH)
+        self.assertIn("day", [grammar.base_slot(slot) for slot in structure])
         self.assertEqual(grammar.chunks(structure),
-                         self.BEFORE[grammar.WEEKDAY_LENGTH][1] + 1)
+                         self.BEFORE[grammar.DAY_LENGTH][1] + 1)
 
     def test_the_ceiling_binds_every_planned_length(self):
         for length in range(grammar.PLANNED, 25):

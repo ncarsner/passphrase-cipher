@@ -35,7 +35,7 @@ import grammar
 # has no way to establish.
 READINGS = ("article", "noun", "verb", "adjective", "adverb", "mass", "proper",
             "preposition", "copula", "conjunction", "subordinator", "pronoun",
-            "weekday")
+            "day")
 
 # Words the grammar supplies rather than draws: the perfect's "have", the
 # progressive's "be", the "do" that carries a negative, and "not" itself. They are
@@ -161,7 +161,8 @@ def _index(pools, initial=False, fold=False):
 def tables(mixed_case=True):
     """The two lookup tables and the longest entry any of them holds, built once."""
     pools = grammar.build_pools(mixed_case=mixed_case)
-    span = max(len(name.split()) for name, _ in pools["proper"])
+    names = [name for name, _ in pools["proper"]] + list(pools["day"])
+    span = max(len(name.split()) for name in names)
     fold = not mixed_case
     return _index(pools, fold=fold), _index(pools, initial=True, fold=fold), span
 

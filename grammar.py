@@ -6,6 +6,7 @@ from _adverbs import adverb
 from _articles import article
 from _conjunctions import conjunction
 from _copulas import copula
+from _days import day
 from _mass import mass
 from _nouns import noun
 from _prepositions import preposition
@@ -13,7 +14,6 @@ from _pronouns import pronoun
 from _propers import proper
 from _subordinators import subordinator
 from _verbs import verb
-from _weekdays import weekday
 
 import derive
 import entropy
@@ -118,7 +118,7 @@ FIRST_PERSON_PRONOUN = "i"
 # capital, and for two reasons. Only one of the seven pronouns takes a capital, so
 # sorting the pool would move "I" ahead of "he" and shift every index after it --
 # and derive.choose indexes into that order, so every derived phrase drawing a
-# pronoun would change. The weekdays avoided this because all seven were
+# pronoun would change. The day names avoided this because all of them were
 # capitalized together and sorted the same either way. Storing it would also break
 # the agreement lookup in render, which reads the entry by value: a stored "I"
 # would miss FIRST_PERSON_COPULA, fall through to the plural branch, and print
@@ -126,11 +126,11 @@ FIRST_PERSON_PRONOUN = "i"
 ALWAYS_CAPITAL = {FIRST_PERSON_PRONOUN: "I"}
 
 # Slots that draw from another list rather than one of their own. A bare noun
-# phrase carries no determiner, which is how mass nouns, weekdays and bare
+# phrase carries no determiner, which is how mass nouns, day names and bare
 # plurals are used.
 SLOT_SOURCE = {"bare_noun": "noun", "bare_plural": "noun", "imperative": "verb",
                "perfect": "verb", "progressive": "verb"}
-BARE = ("mass", "weekday", "bare_noun", "bare_plural", "proper")
+BARE = ("mass", "day", "bare_noun", "bare_plural", "proper")
 
 # BARE is a promise to the renderer, and a constraint on every structure. A
 # determiner carries the number it forces and `render` pluralizes the noun after
@@ -145,7 +145,7 @@ BARE = ("mass", "weekday", "bare_noun", "bare_plural", "proper")
 # fixes the capital and the dice never choose it -- which is also why they are
 # excluded from CASED below: there is no unmarked lowercase form to pair them
 # with, and a drawn capital is only worth a bit when it could have been absent.
-PROPER_SLOTS = ("proper", "weekday")
+PROPER_SLOTS = ("proper", "day")
 
 # A slot written "=3" repeats whatever was rendered at position 3. It draws no
 # word, so it carries no entropy and adds no chunk — the reader already holds
@@ -167,6 +167,9 @@ WIDTH = "*"
 # the width below it at the same length, and the planner would never take one. The
 # compound names stay reachable through the named shapes and the default draw, which
 # promise bits rather than a count and can spend a word on "Abu Dhabi" freely.
+#
+# A day name is planned at one word for the same reason: "day*1" draws the weekdays and
+# the five holidays that are a single word, and the named shapes draw from all of them.
 PROPER_WIDTHS = (1,)
 
 # A slot written "verb!" renders its verb phrase in the negative. Polarity is settled
@@ -238,11 +241,11 @@ DETERMINED_NOMINALS = (("article", "noun"), ("article", "adjective", "noun"))
 NOMINALS = BARE_NOMINALS + DETERMINED_NOMINALS
 
 # Only subjects take a pronoun -- the object forms are not in the list. A bare
-# singular count noun and a weekday read as English only after a preposition,
+# singular count noun and a day name read as English only after a preposition,
 # "of mother" and "on tuesday", so they appear nowhere else.
 SUBJECT_UNITS = NOMINALS + (("pronoun",),)
 PREPOSITION_UNITS = tuple(("preposition",) + unit
-                          for unit in NOMINALS + (("bare_noun",), ("weekday",)))
+                          for unit in NOMINALS + (("bare_noun",), (f"day{WIDTH}1",)))
 
 
 def _predicate_units():
@@ -295,9 +298,9 @@ def chunk_ceiling(length):
     already spent. Without the ceiling it buys bits with content words the reader
     has to carry, which is not a trade the reader agreed to.
 
-    One length is allowed a chunk more, and it is the only one. See WEEKDAY_LENGTH.
+    One length is allowed a chunk more, and it is the only one. See DAY_LENGTH.
     """
-    return length // 2 + 1 + (1 if length == WEEKDAY_LENGTH else 0)
+    return length // 2 + 1 + (1 if length == DAY_LENGTH else 0)
 
 
 # A length is asked to show one slot the richest arrangement would otherwise pass
@@ -315,20 +318,22 @@ SHOWS = {
     10: "bare_plural", 11: "imperative", 12: "bare_noun", 13: "bare_plural",
     14: "proper", 15: "imperative", 16: "proper", 17: "mass", 18: "pronoun",
     19: "conjunction", 20: "copula", 21: "subordinator", 22: "proper", 23: "mass",
-    24: "weekday",
+    24: "day",
 }
 
-# The weekday is the one slot that cannot pay its way. Seven entries is 2.81 bits
-# and it spends a whole chunk to carry them, against 11.34 for any content slot, so
-# at the ceiling every length is better off without one -- by 4.8 bits even where it
-# comes closest. Given one chunk more than the ceiling it turns positive, because the
-# freed word buys a content slot worth more than the weekday gave up.
+# The day name is the one slot that cannot pay its way. Twelve of them are one
+# word, which is 3.58 bits, and it spends a whole chunk to carry them against 11.34 for any
+# content slot, so at the ceiling every length is better off without one, by 7.8 bits.
+# It would take 2592 one-word day names to break even, so a longer list is not a way
+# out of the exception below. Given one chunk more than the ceiling it turns positive, because the freed
+# word buys a content slot worth more than the day name gave up.
 #
 # So exactly one length spends that chunk, and it is the longest --words builds. The
 # phrase still comes out ahead of what the old mapping built at that length, and
-# every other length keeps the recall cost it always had. A weekday belongs in a
-# phrase that ends "on tuesday", and at twenty-four words there is room for one.
-WEEKDAY_LENGTH = max(SHOWS)
+# every other length keeps the recall cost it always had. A day name belongs
+# after a preposition, as in "on Tuesday", and at twenty-four words there is room
+# for one.
+DAY_LENGTH = max(SHOWS)
 
 # Past the table the planner is left to itself. Nothing is unreachable up there that
 # is not reachable below, so a requirement would only cost bits.
@@ -429,7 +434,7 @@ SHAPES = {
     "signal": ("imperative", "preposition", "article", "noun", "preposition", "article", "noun",
                "preposition", "article", "noun"),
     "aunt": ("article", "noun", "verb", "adjective", "bare_plural", "preposition", "article", "noun",
-             "preposition", "article", "noun", "preposition", "weekday"),
+             "preposition", "article", "noun", "preposition", "day"),
     "vessels": ("bare_plural", "preposition", "mass", "copula", "adjective", "conjunction", "adjective"),
     "fiscal": ("adjective", "mass", "verb", "preposition", "mass", "perfect", "preposition",
                "mass", "conjunction", "verb", "preposition", "mass"),
@@ -442,7 +447,7 @@ SHAPES = {
     "smoky": ("proper", "verb!", "preposition", "mass"),
 }
 
-CHUNKED = ("noun", "verb", "adjective", "adverb", "mass", "weekday", "bare_noun", "bare_plural",
+CHUNKED = ("noun", "verb", "adjective", "adverb", "mass", "day", "bare_noun", "bare_plural",
            "imperative", "proper", "perfect", "progressive")
 
 # Content slots carry both cases. A list of 1296 lowercase words plus its 1296
@@ -483,7 +488,7 @@ CASED = ("noun", "verb", "adjective", "adverb", "mass", "bare_noun", "bare_plura
 # reopens the role and no nominal arrives before "returns", so the old subject carries
 # forward. The clause before it has no "and" to reopen anything, so the role simply
 # stays closed: "college" cannot take it and "has" still reads "responsibility".
-NOMINAL = ("noun", "bare_plural", "proper", "mass", "weekday", "bare_noun")
+NOMINAL = ("noun", "bare_plural", "proper", "mass", "day", "bare_noun")
 # Slots that render a verb phrase, and so read the subject rather than just the word.
 VERBAL = ("verb", "imperative", "copula", "perfect", "progressive")
 CLOSES_SUBJECT = ("preposition", "verb", "imperative", "pronoun", "perfect", "progressive")
@@ -553,10 +558,12 @@ def repeats(slot):
 def _of_width(pool, width):
     """The entries of a pool that render as exactly `width` words.
 
-    Only the proper nouns are ever asked: every other list holds single words, and
-    the entries here are (name, number) pairs, so the name is what gets counted.
+    Only the proper nouns and the day names are ever asked: every other list holds
+    single words. A proper noun is a (name, number) pair, so the name is what gets
+    counted.
     """
-    return tuple(entry for entry in pool if len(entry[0].split()) == width)
+    return tuple(entry for entry in pool
+                 if len((entry if isinstance(entry, str) else entry[0]).split()) == width)
 
 
 def drawn_from(slot, pools):
@@ -619,7 +626,7 @@ def build_pools(mixed_case=True):
         "proper": tuple(sorted(set(proper))),
         "subordinator": tuple(sorted(set(subordinator))),
         "verb": tuple(sorted(set(verb))),
-        "weekday": tuple(sorted(set(weekday))),
+        "day": tuple(sorted(set(day))),
     }
     if mixed_case:
         for slot in pools:
@@ -647,7 +654,7 @@ def candidate_structures():
 
     The thirteen plain structures, plus each named shape grown to the recall
     budget. The shapes carry the slots the plain structures never use -- mass
-    nouns, copulas, conjunctions, weekdays, subordinators, pronouns, repeat frames
+    nouns, copulas, conjunctions, day names, subordinators, pronouns, repeat frames
     and compound proper nouns -- so without them those lists are unreachable from
     the command line and only a reporting tool can see them.
     """
@@ -865,7 +872,7 @@ def render(structure, words):
             word = pluralize(word)
         elif slot == "proper":
             word, number = word
-        elif slot in ("mass", "weekday", "bare_noun"):
+        elif slot in ("mass", "day", "bare_noun"):
             number = SINGULAR
         elif slot == "pronoun":
             # Agreement reads the stored form; the capital is applied after it.

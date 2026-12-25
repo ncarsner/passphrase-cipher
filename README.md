@@ -115,7 +115,7 @@ The result is more bits at every length, and the same recall cost at all but one
 | 13 | 111.9 | 114.1 | 7 | recommended |
 | 16 | 140.5 | 140.9 | 9 | |
 | 20 | 174.2 | 174.3 | 11 | |
-| 24 | 208.0 | 208.6 | 14 | one chunk more than before |
+| 24 | 208.0 | 209.3 | 14 | one chunk more than before |
 
 All sixteen slots are reachable from some `--words N`. Two of them needed more than
 the planner to get there, and both are worth explaining.
@@ -132,14 +132,16 @@ displaces. The compound names stay reachable through the named shapes and the de
 draw, which promise bits rather than a count and can spend three words on a name
 freely.
 
-A **weekday** cannot pay its way. Seven entries is 2.81 bits and it spends a whole
-chunk to carry them, so at the ceiling every length is better off without one, by 4.8
-bits even where it comes closest. Given one chunk more it turns positive: the word the
-bare weekday frees buys a content slot worth more than the weekday gave up. So
+A **day name** has the same problem, and the same answer: `day*1` draws the twelve
+that are one word. It also cannot pay its way. Twelve entries is 3.58 bits and it spends a
+whole chunk to carry them, where a content word carries 11.34, so at the ceiling every
+length is better off without one, by 7.8 bits. A longer list is no way out: it would
+take 2592 one-word day names to break even. Given one chunk more it turns positive: the
+word a bare day name frees buys a content slot worth more than the day name gave up. So
 exactly one length spends that chunk — the longest `--words` builds — and it still
 comes out ahead of what the old mapping built there. Every other length keeps the
-recall cost it always had. A weekday belongs in a phrase that ends `on tuesday`, and
-at twenty-four words there is room for one.
+recall cost it always had. A day name belongs after a preposition, as in `on Tuesday`,
+and at twenty-four words there is room for one.
 
 
 ## Rotation
@@ -251,9 +253,10 @@ wasted:
 | proper | 1296 | 4 | none |
 | mass | 432 | 4 | none |
 | article | 36 | 2 | none |
+| day | 36 | 2 | none |
 | preposition | 60 | 3 | 36 of 216 |
 | conjunction, copula, subordinator | 8 | 2 | 4 of 36 |
-| weekday, pronoun | 7 | 2 | 1 of 36 |
+| pronoun | 7 | 2 | 1 of 36 |
 
 A list shorter than a power of six cannot map evenly, so the leftover outcomes are
 rejected and rolled again. That is what keeps every word equally likely: folding the
@@ -316,7 +319,7 @@ bits is simply better.
 
 | shape | baseline | words | chunks | bits | strength |
 |---|---|---|---|---|---|
-| aunt | your aunt planted silver maples in a corner of her garden on tuesday | 13 | 7 | 98.1 | strong |
+| aunt | your aunt planted silver maples in a corner of her garden on tuesday | 13 | 7 | 100.4 | very strong |
 | fiscal | fiscal responsibility begins at youth is lost in college and returns in adulthood | 13 | 8 | 93.1 | strong |
 | signal | believe in the power of the signal of the noise | 10 | 4 | 74.6 | adequate |
 | hope | is a lost hope ever a lost hope if you never lost hope | 13 | 5 | 70.8 | adequate |
@@ -377,7 +380,7 @@ Grown until one more growth phrase would overrun seven chunks, the order settles
 | shape | words | chunks | bits | strength |
 |---|---|---|---|---|
 | signal | 19 | 7 | 138.8 | excessive |
-| aunt | 13 | 7 | 98.1 | strong |
+| aunt | 13 | 7 | 100.4 | very strong |
 | petty | 12 | 7 | 97.5 | strong |
 | hope | 17 | 7 | 94.5 | strong |
 | fiscal | 13 | 8 | 93.1 | strong |
@@ -441,7 +444,7 @@ Dante Alighieri Advances past loyalty and Sands onto Irony or Grooves onto wool
 ```
 shape     words chunks   bits  baseline
 signal       19      7  144.8  believe in the power of the signal of the noise
-aunt         13      7  104.1  your aunt planted silver maples in a corner of her garden on tuesday
+aunt         13      7  106.4  your aunt planted silver maples in a corner of her garden on tuesday
 petty        12      7  103.5  petty still is the watchful eye of mother
 ...
 answer        9      2   44.2  the answer key is the answer is the key
@@ -452,7 +455,7 @@ it. `camels` and `answer` fall short of the default target and are reachable onl
 way.
 
 Five lists serve these shapes beyond the four content lists: 216 mass nouns (432 once
-cased), 8 conjunctions, 8 copulas, 7 weekdays and 1296 compound proper nouns. Mass
+cased), 8 conjunctions, 8 copulas, 36 day names and 1296 compound proper nouns. Mass
 nouns are never pluralized and never take a determiner; copulas are stored as lemmas
 and agree with their subject, including `i am`; an imperative verb keeps its base
 form; a proper noun carries its own determiner and number.
@@ -542,7 +545,7 @@ drawn from it carries once grown to the recall budget:
 
 | shape | ceiling | drawn | words in no list |
 |---|---|---|---|
-| aunt | 98.7 | 104.1 | 1 |
+| aunt | 98.7 | 106.4 | 1 |
 | fiscal | 90.6 | 100.1 | 1 |
 | petty | 66.8 | 103.5 | 0 |
 | camels | 64.5 | 75.8 | 0 |
@@ -830,17 +833,17 @@ case folding. Mixed case is upside, never the basis of a claim.
 
 Function words are never cased. A capitalized `The` in the middle of a phrase reads
 as an error rather than a feature, and four determiners and two prepositions would
-add six bits that make the phrase harder to trust. Weekdays are excluded too: they
+add six bits that make the phrase harder to trust. Day names are excluded too: they
 are proper nouns already, so a lowercase `friday` would be the odd variant rather
 than the marked one. They are stored `Friday` for that reason, the way the compound
 proper nouns are — the capital is fixed by the slot, never drawn, so the list is
-still seven entries and the bit count is unchanged.
+still 36 entries and carries no case bit.
 
 ### The first person keeps its capital, and stays lowercase in the list
 
 `i` is the other word English capitalizes regardless of position. It takes the
 capital in `render` rather than in `_pronouns.py`, which is the opposite of the
-weekdays and deliberate:
+day names and deliberate:
 
 ```
 And I am calm          capitalized after a conjunction
@@ -851,8 +854,8 @@ And it walks           every other pronoun is untouched
 `build_pools` sorts each list and `derive.choose` indexes into that order. Only one
 of the seven pronouns takes a capital, so a stored `I` would sort ahead of `he` and
 shift every index after it — rotating every derived phrase that draws a pronoun. The
-weekdays escaped this because all seven were capitalized together and sorted
-identically either way.
+day names escape this because every one of them is stored capitalized, so they sort
+the same either way.
 
 A stored `I` would also break agreement. The renderer reads the entry by value to
 decide person, so it would miss `FIRST_PERSON_COPULA`, fall through to the plural
@@ -999,7 +1002,7 @@ same. 34 entries are plural — mountain ranges, island groups, `the Great Lakes
 
 Proper nouns are capitalized by nature, so they sit out the case doubling. A
 lowercase `grand cayman` would be the odd variant rather than the marked one, which
-is the same reason weekdays are excluded. The list stays at 1296 and four dice, and
+is the same reason day names are excluded. The list stays at 1296 and four dice, and
 carries no case bit.
 
 Both lists are named in `PROPER_SLOTS`, which is the single place the rule is
@@ -1199,7 +1202,7 @@ cannot reach, and the reason is the width they cost against the bits they do not
 ## Word lists
 
 Thirteen lists, and they are not one kind of thing. Four are large enough that
-membership is a judgment call and the size is a constraint. Five are closed classes
+membership is a judgment call and the size is a constraint. Four are closed classes
 where English decides the contents and there is nothing to choose. The rest sit
 between.
 
@@ -1210,8 +1213,9 @@ between.
 | mass | 216 | 432 | 4 | 8.75 | cut to 6³ |
 | preposition | 60 | 60 | 3 | 5.91 | English |
 | article | 26 | 36 | 2 | 5.17 | English |
+| day | 36 | 36 | 2 | 5.17 | filled to 6² |
 | conjunction, copula, subordinator | 8 each | 8 | 2 | 3.00 | English |
-| pronoun, weekday | 7 each | 7 | 2 | 2.81 | English |
+| pronoun | 7 | 7 | 2 | 2.81 | English |
 
 "Drawn from" is larger than "entries" wherever a list is cased — each word is paired
 with its capitalized counterpart, so 1296 written words are 2592 draws — and where
@@ -1317,15 +1321,53 @@ determiners nor 216 prepositions worth using, and a list padded to a size is a l
 holding words nobody would pick. The sampler takes any size; the reroll is the
 cheaper price.
 
+### Day names
+
+**The rule.** The days on a United States calendar, in four groups:
+
+- the seven weekdays;
+- the eleven federal holidays, `New Years Day` through `Christmas Day`;
+- four of those again, under the name people more often say: `Christmas`,
+  `Thanksgiving`, `MLK Day` and `the Fourth of July`;
+- fourteen more that most American readers would know by name, such as `Halloween`,
+  `Easter`, `Good Friday` and `New Years Eve`.
+
+Familiarity is the test for the last group, because the slot exists to be remembered.
+That keeps out `Holy Saturday` and `Flag Day`.
+
+**Entries are names, not dates.** `Christmas` and `Christmas Day` are two entries, as are
+`Saint Patricks Day` and `St Patricks Day`, and `Columbus Day` and `Indigenous Peoples
+Day`. They render differently, so each is a separate draw and the count holds. The cost
+is in recall: a reader who draws one has to remember which form it was.
+
+**It leans on one country, deliberately.** A reader elsewhere will find some of these
+unfamiliar. That is a cost in memorability and not in entropy: 36 names are 36 names,
+whoever knows them.
+
+**No apostrophe.** No list holds a mark a user has to type, so the entry is
+`New Years Eve`. A phrase typed as `New Year's Eve` reads back as the same name; see
+[Apostrophes](#apostrophes).
+
+**One draw, one chunk, several words.** Twelve are a single word: the weekdays,
+`Christmas`, `Easter`, `Halloween`, `Juneteenth` and `Thanksgiving`. The longest,
+`Martin Luther King Day` and `the Fourth of July`, are four. The default draw and
+`--shape aunt` use all 36, so a phrase can run longer than its slots. `--words N`
+promises a count, so it draws from the twelve that are one word. A name that takes a
+determiner carries it, as the proper nouns do.
+
+**The size is for the dice, not for the bits.** Thirty-six entries is two dice and no
+reroll. The names are there for variety: no list of holidays could make the slot pay
+for its chunk; see [How a length is planned](#how-a-length-is-planned).
+
+They are stored capitalized, as English writes them, and carry no case bit for the same
+reason proper nouns do not: a lowercase *tuesday* would be the odd form, not the marked
+one.
+
 ### The closed classes
 
-Conjunctions and copulas hold eight each, subordinators eight, pronouns and weekdays
-seven. There is no selection rule for these, which is the point — the list is the
+Conjunctions and copulas hold eight each, subordinators eight, pronouns seven. There is no selection rule for these, which is the point — the list is the
 class. Copulas are stored as lemmas and agree with their subject: *be* renders as
-*is* or *are* and the rest take the ordinary third-person *-s*. Weekdays are stored
-capitalized, as English writes them, and carry no case bit for the same reason
-proper nouns do not: a lowercase *tuesday* would be the odd form, not the marked
-one.
+*is* or *are* and the rest take the ordinary third-person *-s*.
 
 Three further slots own no list at all. `bare_noun` and `bare_plural` borrow the
 nouns and `imperative` borrows the verbs, so a noun phrase can stand without a
@@ -1347,7 +1389,7 @@ singulars; and finally thirteen entries swapped out for baseline vocabulary.
 `git log -- _nouns.py` and its siblings are the record.
 
 The lists the rewrite added — mass nouns, proper nouns, conjunctions, copulas,
-subordinators, weekdays — were written here too, and the commits that introduced them
+subordinators, day names — were written here too, and the commits that introduced them
 describe how.
 
 On licensing, then, there is nothing owing. No list derives from EFF's wordlists,
@@ -1375,7 +1417,8 @@ Most of the rules above are tests rather than good intentions:
 | no phrasal verb in the list | `Conjugation.test_no_verb_in_the_list_is_phrasal` |
 | every verb is a base form, not a past tense | `BaseForms.test_no_verb_in_the_list_is_an_inflected_form` |
 | the denylist carries no exception it does not need | `BaseForms.test_every_exception_is_an_inflected_form_that_is_also_a_base_verb` |
-| mass nouns stay bare and singular | `NewSlots.test_mass_and_weekday_stay_bare_and_singular` |
+| every day name is words, letters only | `ProperNounSlots.test_every_day_name_is_words_a_reader_can_type` |
+| mass nouns stay bare and singular | `NewSlots.test_mass_and_day_stay_bare_and_singular` |
 | the sizes quoted above | `DocumentedFigures.test_the_readme_quotes_the_list_sizes` |
 | every list reaches the audit tool | `WordLists.test_the_audit_covers_every_list` |
 | American spelling, in the lists and in the prose | `AmericanSpelling.test_the_word_lists_are_american_too`, `test_no_british_spelling_survives_in_prose` |
@@ -1397,8 +1440,8 @@ anybody would want to remember, whether the proper nouns are recognizable outsid
 one hemisphere, whether an adverb earns its place. Those are review, not assertion.
 
 `tools/audit_wordlists.py` reports all thirteen: size, entropy, duplicates, multiword
-and miscased entries, and — for the six that are pinned to a size — how far each sits
-from the next dice-clean one. For the seven English decides the length of it reports
+and miscased entries, and — for the seven that are pinned to a size — how far each sits
+from the next dice-clean one. For the six English decides the length of it reports
 the reroll rate instead, because the distance to 216 is not a shortfall there.
 
 ## Known gaps
@@ -1408,7 +1451,6 @@ Recorded as issues rather than left in the margins:
 | | |
 |---|---|
 | [issue #18](https://github.com/ncarsner/passphrase-cipher/issues/18) | Mixed case at 50/50 is visual noise, not distinctiveness |
-| [issue #33](https://github.com/ncarsner/passphrase-cipher/issues/33) | Review the weekday list, and price adding other formal day names |
 
 Three baselines cannot be reproduced at all, and not for want of grammar. `hope`
 turns on a part-of-speech pun, `camels` on alliteration, `aunt` on narrative. All
