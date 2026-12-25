@@ -2,6 +2,8 @@ import hmac
 import secrets
 from hashlib import sha256
 
+# Keyed into every derived phrase, so it keeps the name the project had when it was
+# written. Changing it changes every phrase anybody has derived.
 DOMAIN = b"passphrase-cipher/v1"
 BLOCK = sha256().digest_size
 

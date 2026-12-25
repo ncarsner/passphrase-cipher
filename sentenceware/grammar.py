@@ -1,22 +1,21 @@
 
 from functools import lru_cache
 
-from _adjectives import adjective
-from _adverbs import adverb
-from _articles import article
-from _conjunctions import conjunction
-from _copulas import copula
-from _days import day
-from _mass import mass
-from _nouns import noun
-from _prepositions import preposition
-from _pronouns import pronoun
-from _propers import proper
-from _subordinators import subordinator
-from _verbs import verb
+from ._adjectives import adjective
+from ._adverbs import adverb
+from ._articles import article
+from ._conjunctions import conjunction
+from ._copulas import copula
+from ._days import day
+from ._mass import mass
+from ._nouns import noun
+from ._prepositions import preposition
+from ._pronouns import pronoun
+from ._propers import proper
+from ._subordinators import subordinator
+from ._verbs import verb
 
-import derive
-import entropy
+from . import derive, entropy
 
 SINGULAR = "singular"
 PLURAL = "plural"

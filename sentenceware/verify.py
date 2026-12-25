@@ -26,8 +26,7 @@ proves nothing at all.
 from collections import namedtuple
 from functools import lru_cache
 
-import entropy
-import grammar
+from . import entropy, grammar
 
 # The readings a word can be given, which are the lists it could have been drawn
 # from. The derived slots are not among them: "bare_noun" and "noun" draw from the

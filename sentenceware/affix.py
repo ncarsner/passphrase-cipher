@@ -8,8 +8,7 @@ missing classes without pretending they are what makes the phrase strong.
 
 import string
 
-import derive
-import entropy
+from . import derive, entropy
 
 # Every ASCII punctuation mark except the ones that make a password hard to carry
 # around: the three quotes and the backslash, which have to be escaped almost

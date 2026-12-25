@@ -4,8 +4,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-import dice
-import grammar
+from sentenceware import dice, grammar
 
 
 def parse_args(argv=None):
