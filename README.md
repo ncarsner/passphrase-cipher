@@ -20,8 +20,9 @@ option below available:
 uvx --from git+https://github.com/ncarsner/passphrase-cipher sentenceware
 ```
 
-Keep the `--from`. The project is not published to PyPI, so a bare
-`uvx sentenceware` would run whatever anybody else uploads under that name.
+Releases go to [PyPI](https://pypi.org/project/sentenceware/), and a bare
+`uvx sentenceware` runs the latest one. Until that page lists a release from this
+repository, keep the `--from`: the name is not reserved before the first upload.
 
 Draws fresh entropy and prints a phrase, with the sentence structure and entropy
 estimate on stderr. Only derived mode consults the date, and only it prints a key.

@@ -5,6 +5,8 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  # publish.yml runs the suite again before a release is uploaded.
+  workflow_call:
 
 jobs:
   unittest:
