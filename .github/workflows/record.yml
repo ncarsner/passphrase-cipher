@@ -24,10 +24,10 @@ jobs:
     # Only the owner's own record is held to the owner's conventions.
     if: github.event_name == 'push' || github.event.sender.login == github.repository_owner
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v10.4.2
 
       # Event text reaches the shell through the environment, never through
       # expression interpolation, so a title cannot inject a command.
