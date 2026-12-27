@@ -1364,10 +1364,10 @@ class Baselines(unittest.TestCase):
             self.assertLessEqual(grammar.word_count(grammar.SHAPES[name]),
                                  len(phrase.split()), name)
 
-    def test_the_readme_quotes_every_baseline(self):
-        readme = (Path(__file__).resolve().parent.parent / "README.md").read_text()
+    def test_the_design_quotes_every_baseline(self):
+        design = (Path(__file__).resolve().parent.parent / "docs" / "design.md").read_text()
         for name, phrase in grammar.BASELINES.items():
-            self.assertIn(phrase, readme, f"{name} is not written out in the README")
+            self.assertIn(phrase, design, f"{name} is not written out in docs/design.md")
 
 
 class PasswordComparison(unittest.TestCase):
@@ -1463,7 +1463,7 @@ class RotationThresholds(unittest.TestCase):
             self.assertAlmostEqual(entropy.window_bits(days, 1e12), bits, places=6)
 
     def test_the_average_search_is_half_the_window(self):
-        """The CLI prints the first and the README's window tables the second."""
+        """The CLI prints the first and the window tables in docs/design.md the second."""
         for bits in (52.6, 67.9, 104.9):
             self.assertAlmostEqual(entropy.outlasts(bits, 1e12)
                                    / entropy.guesses_at(bits, 1e12), 2.0)
@@ -2050,13 +2050,13 @@ class AmericanSpelling(unittest.TestCase):
         return pairs
 
     def prose(self):
-        """Everything written for a reader: the README, the modules, the tools, here.
+        """Everything written for a reader: the README, the design, the modules, the tools, here.
 
         The word lists are data rather than prose and are checked separately, and
         CLAUDE.md belongs to the repository owner.
         """
         root = Path(__file__).resolve().parent.parent
-        return ([root / "README.md"] + sorted((root / "sentenceware").glob("[a-z]*.py"))
+        return ([root / "README.md", root / "docs" / "design.md"] + sorted((root / "sentenceware").glob("[a-z]*.py"))
                 + sorted((root / "tools").glob("*.py")) + [Path(__file__)])
 
     def test_no_british_spelling_survives_in_prose(self):
@@ -2205,10 +2205,10 @@ class RecordConventions(unittest.TestCase):
 
 
 class DocumentedFigures(unittest.TestCase):
-    """The README quotes list sizes, dice counts and reroll rates. They drift."""
+    """docs/design.md quotes list sizes, dice counts and reroll rates. They drift."""
 
     def setUp(self):
-        self.readme = (Path(__file__).resolve().parent.parent / "README.md").read_text()
+        self.design = (Path(__file__).resolve().parent.parent / "docs" / "design.md").read_text()
         self.pools = grammar.build_pools()
 
     def test_the_dice_table_matches_the_pools(self):
@@ -2221,25 +2221,25 @@ class DocumentedFigures(unittest.TestCase):
             self.assertEqual(count, dice_count, slot)
             self.assertEqual(span - accepted, rerolled, slot)
 
-    def test_the_readme_quotes_the_dice_table(self):
+    def test_the_design_quotes_the_dice_table(self):
         for row in ("| noun, verb, adjective, adverb | 2592 | 5 | none |",
                     "| proper | 1296 | 4 | none |",
                     "| mass | 432 | 4 | none |",
                     "| article | 36 | 2 | none |",
                     "| day | 36 | 2 | none |",
                     "| preposition | 60 | 3 | 36 of 216 |"):
-            self.assertIn(row, self.readme, row)
+            self.assertIn(row, self.design, row)
 
-    def test_the_readme_quotes_the_structure_range(self):
+    def test_the_design_quotes_the_structure_range(self):
         pools = {"mixed": self.pools, "floor": grammar.build_pools(mixed_case=False)}
         bits = {name: [grammar.structure_bits(s, p) for s in grammar.candidate_structures()]
                 for name, p in pools.items()}
         self.assertIn(f"run from {min(bits['mixed']):.1f} to {max(bits['mixed']):.1f} bits",
-                      self.readme)
+                      self.design)
         self.assertIn(f"or {min(bits['floor']):.1f} to {max(bits['floor']):.1f} at the "
-                      f"normalized floor", self.readme)
+                      f"normalized floor", self.design)
 
-    def test_the_readme_quotes_what_planning_gained(self):
+    def test_the_design_quotes_what_planning_gained(self):
         """The was/now table in "How a length is planned"."""
         was = {6: 55.7, 8: 73.0, 10: 89.5, 13: 111.9, 16: 140.5, 20: 174.2, 24: 208.0}
         note = {13: " recommended", 24: " one chunk more than before"}
@@ -2248,9 +2248,9 @@ class DocumentedFigures(unittest.TestCase):
             now = grammar.structure_bits(structure, self.pools)
             row = (f"| {words} | {before} | {now:.1f} | {grammar.chunks(structure)} |"
                    f"{note.get(words, '')} |")
-            self.assertIn(row, self.readme, row)
+            self.assertIn(row, self.design, row)
 
-    def test_the_readme_quotes_the_week_key_boundary(self):
+    def test_the_design_quotes_the_week_key_boundary(self):
         """The table in Rotation, where a week key and a day key disagree on the year."""
         rows = (
             (datetime(2026, 12, 28), "Mon 28 Dec 2026", "december, twenty eight"),
@@ -2262,15 +2262,15 @@ class DocumentedFigures(unittest.TestCase):
             day = functions.date_key(moment, "day")
             year = day.split()[-2:]
             row = f"| {label} | {day_parts}, {' '.join(year)} | {week} |"
-            self.assertIn(row, self.readme, row)
+            self.assertIn(row, self.design, row)
 
-    def test_the_readme_counts_the_compound_proper_nouns(self):
+    def test_the_design_counts_the_compound_proper_nouns(self):
         compound = [word for word, _ in self.pools["proper"] if " " in word]
-        prose = " ".join(self.readme.split())
+        prose = " ".join(self.design.split())
         self.assertIn(f"{len(compound)} of the {len(self.pools['proper'])} entries are more "
                       f"than one word", prose)
 
-    def test_the_readme_prices_the_affix(self):
+    def test_the_design_prices_the_affix(self):
         """Every row of the affix table, derived rather than transcribed."""
         symbols = len(affix.SYMBOLS)
         # The two rows the section turns on are bold: the one worth nothing and the
@@ -2287,33 +2287,33 @@ class DocumentedFigures(unittest.TestCase):
         )
         for label, bits, bold in rows:
             shown = f"**{bits:.2f}**" if bold else f"{bits:.2f}"
-            self.assertIn(f"| {label} | {shown} |", self.readme, label)
+            self.assertIn(f"| {label} | {shown} |", self.design, label)
         self.assertAlmostEqual(affix.bits(), log2(26 * 10 * symbols))
 
-    def test_the_readme_quotes_the_shipped_symbol_set(self):
-        self.assertIn(f"What is left is {len(affix.SYMBOLS)} marks", self.readme)
-        self.assertIn(" ".join(affix.SYMBOLS), self.readme)
+    def test_the_design_quotes_the_shipped_symbol_set(self):
+        self.assertIn(f"What is left is {len(affix.SYMBOLS)} marks", self.design)
+        self.assertIn(" ".join(affix.SYMBOLS), self.design)
         self.assertIn(f"costs {log2(len(string.punctuation)) - log2(len(affix.SYMBOLS)):.2f} "
-                      f"bits against the full {len(string.punctuation)}", self.readme)
+                      f"bits against the full {len(string.punctuation)}", self.design)
 
-    def test_the_readme_quotes_what_the_affix_adds(self):
+    def test_the_design_quotes_what_the_affix_adds(self):
         plain = grammar.structure_bits(grammar.structure_of_length(13), self.pools)
         folded = grammar.structure_bits(grammar.structure_of_length(13),
                                         grammar.build_pools(mixed_case=False))
-        prose = " ".join(self.readme.split())
+        prose = " ".join(self.design.split())
         self.assertIn(f"**+{affix.bits():.2f} bits**", prose)
         self.assertIn(f"is {plain + affix.bits():.1f} bits, and "
                       f"{folded + affix.bits():.1f} if the receiving system normalizes", prose)
 
     def shape_rows(self, pattern):
         """Table rows whose first cell names a shipped shape, and nothing else."""
-        rows = [row for row in re.findall(pattern, self.readme, re.M)
+        rows = [row for row in re.findall(pattern, self.design, re.M)
                 if row[0] in grammar.SHAPES]
         self.assertTrue(rows, pattern)
         return rows
 
     def assertRanked(self, rows, structure_for):
-        # The README measures against the lowercase pools, which is the floor a
+        # The design measures against the lowercase pools, which is the floor a
         # normalizing system leaves: the figure that holds however the phrase is drawn.
         pools = grammar.build_pools(mixed_case=False)
         previous = None
@@ -2328,34 +2328,34 @@ class DocumentedFigures(unittest.TestCase):
                 self.assertLessEqual(measured, previous, f"{name} is out of rank")
             previous = measured
 
-    def test_the_readme_writes_out_every_baseline_in_full(self):
+    def test_the_design_writes_out_every_baseline_in_full(self):
         """The table of phrases the shapes came from, row by row rather than in bulk."""
         self.assertEqual(dict(self.shape_rows(r"^\| (\w+) \| ([a-z'\- ]+) \|$")),
                          dict(grammar.BASELINES))
 
-    def test_the_readme_ranks_the_shapes_as_written(self):
+    def test_the_design_ranks_the_shapes_as_written(self):
         rows = self.shape_rows(
             r"^\| (\w+) \| ([a-z'\- ]+) \| (\d+) \| (\d+) \| ([\d.]+) \| (\w[\w ]*) \|$")
         for name, baseline, *_ in rows:
             self.assertEqual(baseline, grammar.BASELINES[name], name)
         self.assertRanked([(row[0],) + row[2:] for row in rows], grammar.SHAPES.get)
 
-    def test_the_readme_ranks_the_shapes_grown(self):
+    def test_the_design_ranks_the_shapes_grown(self):
         rows = self.shape_rows(r"^\| (\w+) \| (\d+) \| (\d+) \| ([\d.]+) \| (\w[\w ]*) \|$")
         self.assertRanked(rows, grammar.grow)
 
-    def test_the_readme_counts_the_irregular_participles(self):
-        self.assertIn(f"table holds {len(grammar.IRREGULAR_PARTICIPLES)} irregulars", self.readme)
-        self.assertIn(f"which holds {len(grammar.IRREGULAR_PLURALS)}", self.readme)
-        self.assertIn(f"the {len(grammar.FINAL_STRESS)} longer verbs", self.readme)
+    def test_the_design_counts_the_irregular_participles(self):
+        self.assertIn(f"table holds {len(grammar.IRREGULAR_PARTICIPLES)} irregulars", self.design)
+        self.assertIn(f"which holds {len(grammar.IRREGULAR_PLURALS)}", self.design)
+        self.assertIn(f"the {len(grammar.FINAL_STRESS)} longer verbs", self.design)
         doubling = sum(1 for v in grammar.build_pools(mixed_case=False)["verb"]
                        if grammar.doubles_final_consonant(v))
-        self.assertIn(f"{doubling} of the 1296 verbs double", self.readme)
+        self.assertIn(f"{doubling} of the 1296 verbs double", self.design)
 
-    def test_the_readme_prices_every_verb_phrase_slot(self):
+    def test_the_design_prices_every_verb_phrase_slot(self):
         pools = grammar.build_pools()
         rows = re.findall(r"^\| `([a-z!]+)` \| `[^`]+` \| (\d+) \| (\d+) \| ([\d.]+) \|$",
-                          self.readme, re.M)
+                          self.design, re.M)
         self.assertEqual(len(rows), 7, rows)
         for slot, words, chunked, bits in rows:
             self.assertEqual(grammar.slot_width(slot), int(words), slot)
@@ -2365,29 +2365,29 @@ class DocumentedFigures(unittest.TestCase):
             self.assertAlmostEqual(entropy.bits_for([len(grammar.drawn_from(slot, pools))]),
                                    float(bits), places=2, msg=slot)
 
-    def test_the_readme_names_the_copula_lemmas_the_progressive_cannot_use(self):
+    def test_the_design_names_the_copula_lemmas_the_progressive_cannot_use(self):
         pools = grammar.build_pools(mixed_case=False)
         quoted = re.search(r"the copula list holds eight lemmas — (.+?) — so drawing",
-                           self.readme, re.S).group(1)
+                           self.design, re.S).group(1)
         named = set(re.findall(r"`(\w+)`", quoted))
         self.assertEqual(named, set(pools["copula"]))
         self.assertIn(grammar.PROGRESSIVE_AUXILIARY, named)
 
-    def test_the_readme_quotes_the_verbs_the_passive_would_break_on(self):
+    def test_the_design_quotes_the_verbs_the_passive_would_break_on(self):
         verbs = set(grammar.build_pools(mixed_case=False)["verb"])
-        quoted = re.search(r"Seventeen were not: \*(.+?)\*\.", self.readme, re.S).group(1)
+        quoted = re.search(r"Seventeen were not: \*(.+?)\*\.", self.design, re.S).group(1)
         sampled = [word.strip() for word in quoted.replace("\n", " ").split(",")]
         self.assertEqual(len(sampled), 17, sampled)
         self.assertEqual([w for w in sampled if w not in verbs], [])
 
-    def test_the_readme_counts_the_determiners(self):
+    def test_the_design_counts_the_determiners(self):
         from sentenceware._articles import article
         drawn = set(article) - set(grammar.SPELLING_ONLY)
-        self.assertIn(f"The article list holds {len(article)} words", self.readme)
-        self.assertIn(f"so {len(drawn)} are drawn", self.readme)
-        self.assertIn(f"That makes {len(grammar.determiners())} entries", self.readme)
+        self.assertIn(f"The article list holds {len(article)} words", self.design)
+        self.assertIn(f"so {len(drawn)} are drawn", self.design)
+        self.assertIn(f"That makes {len(grammar.determiners())} entries", self.design)
 
-    def test_the_readme_quotes_the_list_sizes(self):
+    def test_the_design_quotes_the_list_sizes(self):
         """The table opening "Word lists". Sizes move whenever a list does."""
         rows = (
             ("noun, verb, adjective, adverb", "noun", "1296 each", 5),
@@ -2405,21 +2405,21 @@ class DocumentedFigures(unittest.TestCase):
             fixed = "English" if slot in ("preposition", "article", "conjunction",
                                           "pronoun") else None
             row = f"| {label} | {written} | {size} | {dice_count} | {log2(size):.2f} | "
-            self.assertIn(row, self.readme, row)
+            self.assertIn(row, self.design, row)
             if fixed:
-                self.assertIn(row + f"{fixed} |", self.readme, row)
+                self.assertIn(row + f"{fixed} |", self.design, row)
 
-    def test_the_readme_counts_the_lists(self):
+    def test_the_design_counts_the_lists(self):
         """Thirteen lists: every slot that owns one, not the three that borrow."""
         owned = set(self.pools) - set(grammar.SLOT_SOURCE)
         self.assertIn(f"{functions.spelled_out_value(len(owned)).capitalize()} lists",
-                      self.readme)
+                      self.design)
 
-    def test_the_readme_describes_the_proper_nouns_it_has(self):
+    def test_the_design_describes_the_proper_nouns_it_has(self):
         """Width breakdown, determiner count and plural count, all from the list."""
         names = [name for name, _ in self.pools["proper"]]
         widths = Counter(len(name.split()) for name in names)
-        prose = " ".join(self.readme.split())
+        prose = " ".join(self.design.split())
         self.assertIn(f"{widths[1]} are a single word, {widths[2]} two, {widths[3]} "
                       f"three, {widths[4]} four", prose)
         self.assertIn(f"average {sum(widths.elements()) / len(names):.2f}", prose)
@@ -2427,28 +2427,28 @@ class DocumentedFigures(unittest.TestCase):
         plural = sum(1 for _, number in self.pools["proper"] if number == grammar.PLURAL)
         self.assertIn(f"{plural} entries are", prose)
         self.assertIn(f"{determined} begin with *the*", prose)
-        self.assertIn(f"| 1 (`Tokyo`, `Afghanistan`) | {widths[1]} |", self.readme)
-        self.assertIn(f"| 2 (`Grand Cayman`, `Marie Curie`) | {widths[2]} |", self.readme)
+        self.assertIn(f"| 1 (`Tokyo`, `Afghanistan`) | {widths[1]} |", self.design)
+        self.assertIn(f"| 2 (`Grand Cayman`, `Marie Curie`) | {widths[2]} |", self.design)
 
-    def test_the_readme_gives_thirteen_words_one_figure(self):
+    def test_the_design_gives_thirteen_words_one_figure(self):
         """The recommended length is quoted in several sections, and they drifted apart."""
         thirteen = grammar.structure_of_length(13)
         cased = grammar.structure_bits(thirteen, grammar.build_pools())
         folded = grammar.structure_bits(thirteen, grammar.build_pools(mixed_case=False))
-        prose = " ".join(self.readme.split())
+        prose = " ".join(self.design.split())
         self.assertIn(f"carries {cased:.1f} bits rather than {folded:.1f}.", prose)
         self.assertIn(f"entropy {cased:.1f} bits ({entropy.strength(cased)});", prose)
         self.assertIn(f"{folded:.1f} bits ({entropy.strength(folded)}) {main.FOLDED}", prose)
         self.assertIn(f"characters and is worth {cased:.1f} bits,", prose)
 
-    def test_the_readme_agrees_with_itself_on_ten_words(self):
+    def test_the_design_agrees_with_itself_on_ten_words(self):
         floor = grammar.structure_bits(grammar.structure_of_length(10),
                                        grammar.build_pools(mixed_case=False))
         span = entropy.describe(entropy.outlasts(floor, main.GUESS_RATE))
-        self.assertIn(f"| `--words 10` | {floor:.1f} | 6 | {span} |", self.readme)
-        self.assertIn(f"17,123 and {span}.", " ".join(self.readme.split()))
+        self.assertIn(f"| `--words 10` | {floor:.1f} | 6 | {span} |", self.design)
+        self.assertIn(f"17,123 and {span}.", " ".join(self.design.split()))
 
-    def test_the_readme_quotes_the_vocabulary_swap(self):
+    def test_the_design_quotes_the_vocabulary_swap(self):
         """Thirteen words came in and thirteen went out. Both halves are checkable."""
         content = set(self.pools["noun"]) | set(self.pools["adjective"])
         added = ("aunt", "camel", "college", "corner", "eye", "fortune", "maple", "mother",
@@ -2457,14 +2457,14 @@ class DocumentedFigures(unittest.TestCase):
                    "lozenge", "iceboat", "cadenced", "dockside", "gabled", "nettled")
         for word in added:
             self.assertIn(word, content, word)
-            self.assertIn(f"*{word}*", self.readme, word)
+            self.assertIn(f"*{word}*", self.design, word)
         for word in removed:
             self.assertNotIn(word, content, word)
-            self.assertIn(f"*{word}*", self.readme, word)
+            self.assertIn(f"*{word}*", self.design, word)
 
-    def test_every_test_the_readme_names_exists(self):
+    def test_every_test_the_design_names_exists(self):
         """The enforcement table cites tests by name. A rename would strand a row."""
-        cited = re.findall(r"`(\w+)\.(test_\w+)`", self.readme)
+        cited = re.findall(r"`(\w+)\.(test_\w+)`", self.design)
         self.assertNotEqual(cited, [], "the enforcement table went missing")
         module = sys.modules[__name__]
         for class_name, test_name in cited:
@@ -2472,12 +2472,12 @@ class DocumentedFigures(unittest.TestCase):
             self.assertIsNotNone(case, f"no such test class: {class_name}")
             self.assertTrue(hasattr(case, test_name), f"{class_name}.{test_name}")
         # A row may name a second test on the same class without repeating the class.
-        for test_name in re.findall(r", `(test_\w+)`", self.readme):
+        for test_name in re.findall(r", `(test_\w+)`", self.design):
             self.assertTrue(any(hasattr(getattr(module, name), test_name)
                                 for name, _ in cited if hasattr(module, name)),
                             test_name)
 
-    def test_the_readme_prices_every_baseline(self):
+    def test_the_design_prices_every_baseline(self):
         """The ceiling table in "What the baselines are worth", and its ranking."""
         rows = self.shape_rows(r"^\| (\w+) \| ([\d.]+) \| ([\d.]+) \| (\d+) \|$")
         self.assertEqual(len(rows), len(grammar.BASELINES))
@@ -2496,42 +2496,107 @@ class DocumentedFigures(unittest.TestCase):
                 self.assertLessEqual(report.bits, previous, f"{name} is out of rank")
             previous = report.bits
 
-    def test_the_readme_counts_the_structures_that_pay_for_the_capital(self):
+    def test_the_design_counts_the_structures_that_pay_for_the_capital(self):
         """The count under "The sentence capital", at the default target."""
         eligible = grammar.eligible_structures(self.pools, main.DEFAULT_TARGET_BITS)
         paying = [s for s in eligible if grammar.base_slot(s[0]) in grammar.CASED]
         self.assertIn(f"{len(paying)} of its {len(eligible)} eligible structures pay the bit",
-                      " ".join(self.readme.split()))
+                      " ".join(self.design.split()))
         lengths = [str(n) for n in range(grammar.MINIMUM, 31)
                    if grammar.base_slot(grammar.structure_of_length(n)[0]) in grammar.CASED]
         self.assertIn(f"only at {', '.join(lengths[:-1])} and {lengths[-1]}.",
-                      " ".join(self.readme.split()))
+                      " ".join(self.design.split()))
 
-    def test_the_readme_quotes_the_worked_verification(self):
+    def test_the_design_quotes_the_worked_verification(self):
         """The example run under "Verifying a phrase you chose", line by line."""
         phrase = "crafty quiet camels kick carbon quickly"
-        self.assertIn(f'echo "{phrase}" | uvx sentenceware --verify', self.readme)
+        self.assertIn(f'echo "{phrase}" | uvx sentenceware --verify', self.design)
         report = verify.read(phrase)
         column = max(len(word.word) for word in report.words)
         for word in report.words:
             self.assertIn(f"{word.word:<{column}}  {word.reading:<9}{word.bits:>7.1f}",
-                          self.readme, word.word)
+                          self.design, word.word)
         folded = verify.read(phrase, mixed_case=False)
         self.assertIn(f"at most {report.bits:.1f} bits ({entropy.strength(report.bits)});",
-                      self.readme)
+                      self.design)
         self.assertIn(f"at most {folded.bits:.1f} bits ({entropy.strength(folded.bits)}) "
-                      f"{main.FOLDED}", self.readme)
+                      f"{main.FOLDED}", self.design)
 
-    def test_the_readme_quotes_only_words_that_are_really_in_no_list(self):
+    def test_the_design_quotes_only_words_that_are_really_in_no_list(self):
         """The words it names as unread, and the count it gives the answer baseline."""
         for word in ("marshmallows", "adulthood", "we'll", "she'd", "can't"):
-            self.assertIn(f"`{word}`", self.readme)
+            self.assertIn(f"`{word}`", self.design)
             self.assertEqual(verify.read(word).unread, 1, word)
         baseline = grammar.BASELINES["answer"]
         drawn = [word for word in verify.read(baseline).words
                  if word.reading not in (None, verify.ECHO, verify.SUPPLIED)]
         self.assertIn(f"`answer` says {SPELLED[len(drawn)]} distinct words in "
-                      f"{SPELLED[len(baseline.split())]}", self.readme)
+                      f"{SPELLED[len(baseline.split())]}", self.design)
+
+
+class UserGuide(unittest.TestCase):
+    """The README is what PyPI shows. Its figures and examples are held to the code."""
+
+    def setUp(self):
+        self.readme = (Path(__file__).resolve().parent.parent / "README.md").read_text()
+        self.pools = grammar.build_pools()
+        self.folded = grammar.build_pools(mixed_case=False)
+
+    def test_the_first_example_adds_up(self):
+        structure = tuple(re.search(r"^structure  (\S+)$", self.readme, re.M).group(1).split("-"))
+        chosen = grammar.selection_bits(self.pools, main.DEFAULT_TARGET_BITS)
+        self.assertIn(structure, grammar.eligible_structures(self.pools, main.DEFAULT_TARGET_BITS))
+        bits = grammar.structure_bits(structure, self.pools) + chosen
+        span = entropy.describe(entropy.guesses_at(bits, main.GUESS_RATE))
+        self.assertIn(f"entropy    {bits:.1f} bits ({entropy.strength(bits)}); {span} {main.SPEED}\n",
+                      self.readme)
+        bits = grammar.structure_bits(structure, self.folded) + chosen
+        self.assertIn(f"           {bits:.1f} bits ({entropy.strength(bits)}) {main.FOLDED}\n",
+                      self.readme)
+        phrase = re.search(rf"{main.FOLDED}\n(.+)\n```", self.readme).group(1)
+        self.assertEqual(len(phrase.split()), len(structure))
+        self.assertEqual(verify.read(phrase).unread, 0)
+
+    def test_the_length_table(self):
+        rows = re.findall(r"^\| \**(\d+)\** \| \**([\d.]+)\** \| \**([\d.]+)\** \|$", self.readme, re.M)
+        self.assertEqual([int(words) for words, _, _ in rows], [8, 10, 13])
+        for words, cased, folded in rows:
+            structure = grammar.structure_of_length(int(words))
+            self.assertEqual(cased, f"{grammar.structure_bits(structure, self.pools):.1f}", words)
+            self.assertEqual(folded, f"{grammar.structure_bits(structure, self.folded):.1f}", words)
+        self.assertIn(f"are {entropy.password_bits(16):.1f} bits", self.readme)
+        self.assertIn(f"at least {main.DEFAULT_TARGET_BITS} bits", self.readme)
+
+    def test_the_verify_example_is_what_the_command_prints(self):
+        phrase = re.search(r'echo "(.+)" \| uvx sentenceware --verify\n', self.readme).group(1)
+        out, stdin = io.StringIO(), sys.stdin
+        sys.stdin = io.StringIO(phrase + "\n")
+        try:
+            with redirect_stdout(out), redirect_stderr(io.StringIO()):
+                main.main(["--verify"])
+        finally:
+            sys.stdin = stdin
+        self.assertIn("--verify\n" + out.getvalue() + "```", self.readme)
+
+    def test_every_option_is_listed(self):
+        text = io.StringIO()
+        with redirect_stdout(text), self.assertRaises(SystemExit):
+            main.parse_args(["--help"])
+        for option in set(re.findall(r"--[a-z]+", text.getvalue())) - {"--help"}:
+            self.assertIn(option, self.readme)
+        self.assertIn(f"adds {affix.bits():.2f} bits", self.readme)
+
+    def test_the_pinned_version_is_this_one(self):
+        project = (Path(__file__).resolve().parent.parent / "pyproject.toml").read_text()
+        version = re.search(r'^version = "(.+)"$', project, re.M).group(1)
+        self.assertEqual(set(re.findall(r"sentenceware@([\d.]+)", self.readme)), {version})
+
+    def test_no_link_is_relative(self):
+        """PyPI shows this page away from the repository, where a relative link is dead."""
+        links = re.findall(r"\]\(([^)]+)\)", self.readme)
+        self.assertTrue(links)
+        for link in links:
+            self.assertTrue(link.startswith("https://"), link)
 
 
 class StructureSelection(unittest.TestCase):
@@ -2864,10 +2929,12 @@ class NamedShapes(unittest.TestCase):
 
     def test_the_readme_quotes_the_listing(self):
         out, _ = self.run_cli(["--shapes"])
-        readme = (Path(__file__).resolve().parent.parent / "README.md").read_text()
-        for row in out.splitlines():
-            if row.startswith(("shape ", "signal ", "aunt ", "petty ", "answer ", "bits ")):
-                self.assertIn(row, readme)
+        root = Path(__file__).resolve().parent.parent
+        for page in (root / "README.md", root / "docs" / "design.md"):
+            text = page.read_text()
+            for row in out.splitlines():
+                if row.startswith(("shape ", "signal ", "aunt ", "petty ", "answer ", "bits ")):
+                    self.assertIn(row, text, page.name)
 
     def test_shape_and_words_together_are_refused(self):
         with self.assertRaises(SystemExit):
