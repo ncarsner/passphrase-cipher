@@ -204,9 +204,13 @@ class Grammar(unittest.TestCase):
         with self.assertRaises(ValueError):
             grammar.structure_of_length(grammar.MINIMUM - 1)
 
-    def test_impossible_target_falls_back(self):
-        self.assertEqual(grammar.eligible_structures(self.pools, 500),
-                         grammar.candidate_structures())
+    def test_an_impossible_target_is_refused_rather_than_missed(self):
+        """It used to fall back to every shape, the weakest at 44 bits among them."""
+        strongest = max(grammar.structure_bits(structure, self.pools)
+                        for structure in grammar.candidate_structures())
+        self.assertTrue(grammar.eligible_structures(self.pools, strongest))
+        with self.assertRaises(ValueError):
+            grammar.eligible_structures(self.pools, strongest + 0.1)
 
     def test_a_drawn_structure_is_eligible(self):
         stream = derive.RandomStream()
@@ -888,6 +892,7 @@ class Entropy(unittest.TestCase):
         self.assertIn("minutes", entropy.describe(600))
         self.assertIn("years", entropy.describe(60 * 60 * 24 * 800))
         self.assertEqual(entropy.describe(0.2), "under a second")
+        self.assertEqual(entropy.describe(60 * 60 * 24 * 365.25 * 1e13), "over a trillion years")
 
     def test_bands(self):
         self.assertEqual(entropy.strength(0), "trivial")
@@ -1130,7 +1135,7 @@ class Cli(unittest.TestCase):
         for length in (6, 9, 14):
             buffer = io.StringIO()
             with redirect_stdout(buffer):
-                main.main(["--words", str(length), "--quiet", "--at", "2026-09-10T14:30"])
+                main.main(["--words", str(length), "--quiet"])
             self.assertEqual(len(buffer.getvalue().split()), length)
 
     def test_derived_mode_repeats(self):
@@ -1155,6 +1160,58 @@ class Cli(unittest.TestCase):
         self.assertEqual(outputs[0], outputs[1])
         self.assertTrue(outputs[0].strip())
 
+
+
+class RefusedOptions(unittest.TestCase):
+    """An option that cannot do what it says stops the run instead of being dropped."""
+
+    def refusal(self, *argv):
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err), self.assertRaises(SystemExit) as stop:
+            main.main(list(argv))
+        self.assertEqual(out.getvalue(), "", argv)
+        self.assertIsInstance(stop.exception.code, str, argv)
+        self.assertNotIn("\n", stop.exception.code, argv)
+        return stop.exception.code
+
+    def accepted(self, *argv):
+        out = io.StringIO()
+        with redirect_stdout(out), redirect_stderr(io.StringIO()):
+            main.main(list(argv))
+        return out.getvalue()
+
+    def test_derived_options_are_refused_elsewhere(self):
+        for option, value in (("--label", "mail"), ("--label", ""), ("--rotate", "day"),
+                              ("--at", "2026-09-10")):
+            for mode in ("random", "dice"):
+                self.assertIn(f"{option} only works with --mode derived",
+                              self.refusal("--mode", mode, option, value))
+
+    def test_a_count_only_one_mode_can_honor(self):
+        for mode in ("derived", "dice"):
+            self.assertIn("--count", self.refusal("--mode", mode, "--count", "3"))
+        for count in ("0", "-2"):
+            self.assertIn("--count", self.refusal("--count", count))
+        self.assertEqual(len(self.accepted("--count", "3", "--quiet").splitlines()), 3)
+
+    def test_a_length_too_short_to_build(self):
+        for words in ("1", "0", "-3"):
+            self.assertIn(f"{grammar.MINIMUM} or more", self.refusal("--words", words))
+
+    def test_a_target_nothing_reaches(self):
+        self.assertIn("144.8", self.refusal("--bits", "500"))
+        self.assertIn("138.8", self.refusal("--bits", "144", "--lowercase"))
+        self.refusal("--bits", "nan")
+
+    def test_a_target_the_chosen_length_or_shape_misses(self):
+        self.assertIn("--shape aunt", self.refusal("--shape", "aunt", "--bits", "200"))
+        self.assertIn("--words 6", self.refusal("--words", "6", "--bits", "80"))
+        self.assertTrue(self.accepted("--shape", "aunt", "--bits", "100"))
+        # The default target is not one the reader asked for.
+        self.assertTrue(self.accepted("--shape", "answer"))
+
+    def test_a_date_that_cannot_be_read(self):
+        self.assertIn("nonsense", self.refusal("--mode", "derived", "--at", "nonsense"))
 
 
 class RecallBudget(unittest.TestCase):
@@ -1559,7 +1616,7 @@ class MixedCase(unittest.TestCase):
             main.main(["--words", "13"])
         finally:
             sys.stdout, sys.stderr = stdout, stderr
-        self.assertIn("normalized", errors.getvalue())
+        self.assertIn(main.FOLDED, errors.getvalue())
 
     def test_lowercase_flag_suppresses_the_second_figure(self):
         errors = io.StringIO()
@@ -1569,7 +1626,7 @@ class MixedCase(unittest.TestCase):
             main.main(["--words", "13", "--lowercase"])
         finally:
             sys.stdout, sys.stderr = stdout, stderr
-        self.assertNotIn("normalized", errors.getvalue())
+        self.assertNotIn(main.FOLDED, errors.getvalue())
 
 
 class SentenceCase(unittest.TestCase):
@@ -2370,6 +2427,26 @@ class DocumentedFigures(unittest.TestCase):
         plural = sum(1 for _, number in self.pools["proper"] if number == grammar.PLURAL)
         self.assertIn(f"{plural} entries are", prose)
         self.assertIn(f"{determined} begin with *the*", prose)
+        self.assertIn(f"| 1 (`Tokyo`, `Afghanistan`) | {widths[1]} |", self.readme)
+        self.assertIn(f"| 2 (`Grand Cayman`, `Marie Curie`) | {widths[2]} |", self.readme)
+
+    def test_the_readme_gives_thirteen_words_one_figure(self):
+        """The recommended length is quoted in several sections, and they drifted apart."""
+        thirteen = grammar.structure_of_length(13)
+        cased = grammar.structure_bits(thirteen, grammar.build_pools())
+        folded = grammar.structure_bits(thirteen, grammar.build_pools(mixed_case=False))
+        prose = " ".join(self.readme.split())
+        self.assertIn(f"carries {cased:.1f} bits rather than {folded:.1f}.", prose)
+        self.assertIn(f"entropy {cased:.1f} bits ({entropy.strength(cased)});", prose)
+        self.assertIn(f"{folded:.1f} bits ({entropy.strength(folded)}) {main.FOLDED}", prose)
+        self.assertIn(f"characters and is worth {cased:.1f} bits,", prose)
+
+    def test_the_readme_agrees_with_itself_on_ten_words(self):
+        floor = grammar.structure_bits(grammar.structure_of_length(10),
+                                       grammar.build_pools(mixed_case=False))
+        span = entropy.describe(entropy.outlasts(floor, main.GUESS_RATE))
+        self.assertIn(f"| `--words 10` | {floor:.1f} | 6 | {span} |", self.readme)
+        self.assertIn(f"17,123 and {span}.", " ".join(self.readme.split()))
 
     def test_the_readme_quotes_the_vocabulary_swap(self):
         """Thirteen words came in and thirteen went out. Both halves are checkable."""
@@ -2443,7 +2520,7 @@ class DocumentedFigures(unittest.TestCase):
         self.assertIn(f"at most {report.bits:.1f} bits ({entropy.strength(report.bits)});",
                       self.readme)
         self.assertIn(f"at most {folded.bits:.1f} bits ({entropy.strength(folded.bits)}) "
-                      f"if the receiving system", self.readme)
+                      f"{main.FOLDED}", self.readme)
 
     def test_the_readme_quotes_only_words_that_are_really_in_no_list(self):
         """The words it names as unread, and the count it gives the answer baseline."""
@@ -2488,11 +2565,11 @@ class StructureSelection(unittest.TestCase):
     def test_the_reported_entropy_includes_the_selection(self):
         _, err = self.run_cli([])
         worth = grammar.selection_bits(self.pools, 77.5)
-        self.assertIn(f"drawn in secret, worth {worth:.2f} bits", err)
+        self.assertIn(f"possible sentence shapes, which adds {worth:.2f} bits", err)
 
     def test_words_fixes_the_shape_so_the_selection_is_worth_nothing(self):
         _, err = self.run_cli(["--words", "13"])
-        self.assertNotIn("drawn in secret", err)
+        self.assertNotIn("sentence shapes", err)
 
     def test_random_mode_does_not_print_a_date(self):
         _, err = self.run_cli([])
@@ -2547,7 +2624,7 @@ class StructureSelection(unittest.TestCase):
     def test_the_selection_matches_what_the_cli_reports(self):
         _, err = self.run_cli([])
         count = len(grammar.eligible_structures(self.pools, 77.5))
-        self.assertIn(f"1 of {count} eligible", err)
+        self.assertIn(f"1 of {count} possible", err)
 
 
 class PlannedLengths(unittest.TestCase):
@@ -2769,13 +2846,28 @@ class NamedShapes(unittest.TestCase):
 
     def test_a_named_shape_adds_no_selection_bits(self):
         _, err = self.run_cli(["--shape", "aunt"])
-        self.assertNotIn("drawn in secret", err)
+        self.assertNotIn("sentence shapes", err)
 
     def test_the_listing_names_every_shape_and_its_baseline(self):
         out, _ = self.run_cli(["--shapes"])
         for name, baseline in grammar.BASELINES.items():
             self.assertIn(name, out)
             self.assertIn(baseline, out)
+
+    def test_the_listing_counts_the_words_it_shows(self):
+        """The count is of the phrase on the row, not of the longer one --shape prints."""
+        out, _ = self.run_cli(["--shapes"])
+        rows = re.findall(r"^(\w+) +(\d+) +[\d.]+  (.+)$", out, re.MULTILINE)
+        self.assertEqual({name for name, _, _ in rows}, set(grammar.SHAPES))
+        for name, words, baseline in rows:
+            self.assertEqual(int(words), len(baseline.split()), name)
+
+    def test_the_readme_quotes_the_listing(self):
+        out, _ = self.run_cli(["--shapes"])
+        readme = (Path(__file__).resolve().parent.parent / "README.md").read_text()
+        for row in out.splitlines():
+            if row.startswith(("shape ", "signal ", "aunt ", "petty ", "answer ", "bits ")):
+                self.assertIn(row, readme)
 
     def test_shape_and_words_together_are_refused(self):
         with self.assertRaises(SystemExit):
@@ -2906,8 +2998,8 @@ class CompositionAffix(unittest.TestCase):
         """26 uppercase letters are 26 distinct letters once folded."""
         _, without = self.run_cli(["--words", "13"])
         _, with_ = self.run_cli(["--words", "13", "--affix"])
-        before = float(re.search(r"normalized +([\d.]+) bits", without).group(1))
-        after = float(re.search(r"normalized +([\d.]+) bits", with_).group(1))
+        before = float(re.search(r"^ +([\d.]+) bits .*ignores capitals", without, re.MULTILINE).group(1))
+        after = float(re.search(r"^ +([\d.]+) bits .*ignores capitals", with_, re.MULTILINE).group(1))
         self.assertAlmostEqual(after - before, affix.bits(), places=1)
 
     def test_rolling_an_affix_costs_three_rolls(self):

@@ -30,7 +30,7 @@ secret is prompted for.
 
 The word lists and the sentence shapes are part of what a phrase is derived from, so a
 release that changes either can change every derived phrase. Pin the version for a
-phrase you depend on: `uvx sentenceware@0.1.1`.
+phrase you depend on: `uvx sentenceware@0.2.0`.
 
 ```
 uvx sentenceware --mode dice
@@ -49,22 +49,30 @@ adjective: roll 5 dice > 11111
 
 Options:
 
-- `--rotate week|day|hour` — how often the date key advances, and with it the phrase
-- `--bits N` — minimum entropy target, default 77.5 (six-word EFF diceware parity)
-- `--count N` — several phrases at once, random mode only
-- `--words N` — build a phrase of exactly N words instead of drawing a structure; any
-  length from two words up
-- `--shape NAME` — use a named shape, grown to the recall budget
-- `--shapes` — list the named shapes with their measurements
-- `--at ISO` — generate for another moment
-- `--lowercase` — draw content words in one case, for a system that normalizes text
-  before comparing; costs one bit per content word and reports the honest figure
-- `--affix` — append a random uppercase letter, digit and symbol, for a system whose
-  composition policy rejects a phrase of words; worth 12.48 bits
-- `--verify` — price a phrase read from stdin instead of generating one; what it
-  reports is a ceiling, and a ceiling is grounds to reject a phrase and never grounds
-  to accept one
-- `--quiet` — phrase only
+- `--words N` — make the phrase exactly N words long, two or more; 13 is a good balance
+  of strength and memory
+- `--bits N` — the least strength to accept; the default is 77.5, about six diceware words
+- `--count N` — how many phrases to print; random mode only
+- `--shape NAME` — model the phrase on a named example; it can run longer than the example
+- `--shapes` — list the named shapes, the example each is modeled on and how strong each is
+- `--lowercase` — leave out the random capitals, for a site that ignores them; costs one
+  bit for each noun, verb, adjective and adverb
+- `--affix` — add a random capital letter, digit and symbol to the end, for a site that
+  requires them; adds 12.48 bits
+- `--verify` — check a phrase of your own instead, typed or piped in; the result can show
+  that it is weak, never that it is strong
+- `--quiet` — print only the phrase
+
+Three more work only with `--mode derived`:
+
+- `--label NAME` — what the phrase is for, such as a site name; each label gives a
+  different phrase
+- `--rotate week|day|hour` — how often the phrase changes; the default is `day`
+- `--at WHEN` — make the phrase for another date or time, such as `2026-09-10` or
+  `2026-09-10T14:30`
+
+An option that would have no effect is an error rather than ignored, and so is a `--bits`
+that nothing can reach.
 
 ## How long a phrase should be
 
@@ -217,16 +225,15 @@ inflection of a word already drawn, and a capital that a rule put there.
 
 The sentence structure used to be derived from the date, which made it public too —
 an attacker knew which slots were in play and searched only those. It is now drawn
-like any other slot, from the same source as the words:
-
-`log2` of the eligible count, at no cost to the reader — a phrase is regenerated from
+like any other slot, from the same source as the words. That adds `log2` of the eligible
+count, at no cost to the reader — a phrase is regenerated from
 the secret or read off the page, never recalled by its shape. Eighteen structures
 clear the default target, so the draw is worth **4.17 bits**. The CLI reports the
 count so the figure is visible:
 
 ```
 structure  article-noun-verb-preposition-article-adjective-noun-preposition-article-noun
-           1 of 18 eligible, drawn in secret, worth 4.17 bits
+           1 of 18 possible sentence shapes, which adds 4.17 bits
 ```
 
 `--words N` fixes the shape, so there is no choice to draw and no bits to add.
@@ -451,12 +458,14 @@ Dante Alighieri Advances past loyalty and Sands onto Irony or Grooves onto wool
 `--shape NAME` picks one outright, and `--shapes` lists them with what each is worth:
 
 ```
-shape     words chunks   bits  baseline
-signal       19      7  144.8  believe in the power of the signal of the noise
-aunt         13      7  106.4  your aunt planted silver maples in a corner of her garden on tuesday
-petty        12      7  103.5  petty still is the watchful eye of mother
+shape    words   bits  example
+signal      10  144.8  believe in the power of the signal of the noise
+aunt        13  106.4  your aunt planted silver maples in a corner of her garden on tuesday
+petty        8  103.5  petty still is the watchful eye of mother
 ...
-answer        9      2   44.2  the answer key is the answer is the key
+answer       9   44.2  the answer key is the answer is the key
+
+bits is the strength of the phrase --shape prints, which can run longer than its example
 ```
 
 A named shape adds no selection bits, because the reader chose it rather than drawing
@@ -485,8 +494,8 @@ kick     verb        11.3
 carbon   mass         8.8
 quickly  adverb      11.3
 
-at most 64.5 bits (adequate); 146 days at 1e12 guesses/sec
-at most 59.5 bits (weak) if the receiving system normalizes text before comparing
+at most 64.5 bits (adequate); 146 days to guess at a trillion tries a second
+at most 59.5 bits (weak) if the site ignores capitals
 ```
 
 The phrase is read from stdin and never taken as an argument. A passphrase on the
@@ -727,7 +736,7 @@ almost never near the line — it is decided several steps before the policy is
 written, or several steps after.
 
 Twelve characters and ten words are past the point where the window matters at all,
-at 17,123 and 420,325 years. For those the rotation schedule is a filing convention.
+at 17,123 and 1,167,568 years. For those the rotation schedule is a filing convention.
 
 ### What that means for eight characters
 
@@ -767,7 +776,7 @@ python tools/password_report.py --expiry 30 --rate 1e10
 Content words are drawn from a list that holds both cases. A 1296-word list plus its
 1296 capitalized counterparts is 2592 entries — **exactly one more bit**, since
 doubling a list is one bit by definition. `--words 13` has seven content slots, so it
-carries 111.9 bits rather than 104.9.
+carries 114.1 bits rather than 107.1.
 
 The capital is **drawn, not decided**. A phrase reading `our Galleries` holds a bit
 because the reader could not have predicted the capital. A rule — capitalize the
@@ -826,8 +835,8 @@ The worst case is a return to the lowercase figure, never below it, so nothing i
 risked by drawing mixed case. The CLI prints both:
 
 ```
-entropy    111.9 bits (very strong); 75,304,949,475,632 years at 1e12 guesses/sec
-normalized 104.9 bits (very strong) if the receiving system normalizes text
+entropy    114.1 bits (very strong); over a trillion years to guess at a trillion tries a second
+           107.1 bits (very strong) if the site ignores capitals
 ```
 
 Use `--lowercase` against a system known to normalize. It draws content words in one
@@ -890,7 +899,7 @@ dice-clean, and no capital appears anywhere but the first letter.
 
 ## Composition policies
 
-`--words 13` is 84 characters and 111.9 bits, stronger than any password a policy was
+`--words 13` averages about 92 characters and is worth 114.1 bits, stronger than any password a policy was
 written to demand, and a standard policy rejects it. There is no digit and no symbol.
 Mixed case satisfies the upper/lower requirement on its own, but two of the four
 classes are simply absent from a phrase made of words, and no amount of length fixes
@@ -982,8 +991,8 @@ however many words it spends. The list averages 1.84 words per entry:
 
 | words in the entry | entries |
 |---|---|
-| 1 (`Tokyo`, `Afghanistan`) | 445 |
-| 2 (`Grand Cayman`, `Marie Curie`) | 654 |
+| 1 (`Tokyo`, `Afghanistan`) | 444 |
+| 2 (`Grand Cayman`, `Marie Curie`) | 655 |
 | 3 (`the Grand Canyon`) | 164 |
 | 4 or more (`the Great Smoky Mountains`) | 33 |
 
@@ -992,8 +1001,8 @@ It buys no extra entropy — `the Great Smoky Mountains` and `Tokyo` are both on
 from 1296 and worth exactly 10.34 bits. A long name is not a stronger name.
 
 A shape using a `proper` slot therefore renders longer than its slot count, which is
-why `tools/shape_report.py` counts slots rather than words. `--words N` never uses
-the slot, so its exact-length guarantee is untouched, and a test asserts it.
+why `tools/shape_report.py` counts slots rather than words. `--words N` draws
+only the one-word names, so its exact-length guarantee is untouched, and a test asserts it.
 
 ### The determiner is part of the name
 

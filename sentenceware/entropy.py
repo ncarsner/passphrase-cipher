@@ -51,6 +51,8 @@ def describe(seconds):
     for size, name in SPANS:
         if seconds >= size:
             count = seconds / size
+            if name == "years" and count >= 1e12:
+                return "over a trillion years"
             return f"{count:,.1f} {name}" if count < 10 else f"{count:,.0f} {name}"
     return "under a second"
 
