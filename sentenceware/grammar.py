@@ -661,9 +661,14 @@ def candidate_structures():
 
 
 def eligible_structures(pools, target_bits):
+    """The structures worth the target, or an error: never a weaker one in silence."""
     candidates = candidate_structures()
     matches = tuple(s for s in candidates if structure_bits(s, pools) >= target_bits)
-    return matches or candidates
+    if not matches:
+        strongest = max(structure_bits(s, pools) for s in candidates)
+        raise ValueError(f"no sentence shape reaches {target_bits:g} bits; "
+                         f"the strongest gives {strongest:.1f}")
+    return matches
 
 
 def choose_structure(stream, pools, target_bits):
