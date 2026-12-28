@@ -35,3 +35,8 @@ include = ["/sentenceware"]
 
 [dependency-groups]
 dev = ["codespell==2.4.1"]
+
+# Pass over any release less than a week old, hatchling included, so that a bad one has
+# time to be caught.
+[tool.uv]
+exclude-newer = "7 days"
