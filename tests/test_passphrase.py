@@ -2137,6 +2137,38 @@ class SupportedPython(unittest.TestCase):
         self.assertIn(f"Python {matrix[0]} through {matrix[-1]}", " ".join(readme.split()))
 
 
+class PinnedTooling(unittest.TestCase):
+    """What CI runs is fixed, and what it resolves has been public for a week."""
+
+    def setUp(self):
+        self.root = Path(__file__).resolve().parent.parent
+        self.workflows = {path.name: path.read_text()
+                          for path in sorted((self.root / ".github" / "workflows").glob("*.yml"))}
+
+    def test_every_action_is_pinned_by_commit(self):
+        for name, text in self.workflows.items():
+            used = [line for line in re.findall(r"uses: (.+)$", text, re.M)
+                    if not line.startswith("./")]
+            self.assertTrue(used, name)
+            for line in used:
+                self.assertRegex(line, r"^[\w./-]+@[0-9a-f]{40}  # v\d+\.\d+\.\d+$", name)
+
+    def test_every_workflow_installs_the_same_uv(self):
+        versions = set()
+        for name, text in self.workflows.items():
+            pinned = re.findall(r"setup-uv@.+\n +with:\n +version: \"(\d+\.\d+\.\d+)\"$", text, re.M)
+            self.assertEqual(len(pinned), text.count("setup-uv@"), name)
+            versions.update(pinned)
+        self.assertEqual(len(versions), 1, versions)
+
+    def test_the_waiting_period_holds_everywhere(self):
+        """uvx ignores the one in pyproject.toml, so each workflow repeats it."""
+        project = (self.root / "pyproject.toml").read_text()
+        self.assertIn('[tool.uv]\nexclude-newer = "7 days"\n', project)
+        for name, text in self.workflows.items():
+            self.assertIn("\nenv:\n  UV_EXCLUDE_NEWER: 7 days\n", text, name)
+
+
 class RecordConventions(unittest.TestCase):
     """The version-control record carries the owner's name and nobody else's."""
 
